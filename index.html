@@ -11225,8 +11225,8 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
   <div class="nav-item active" onclick="switchPanel('overview',this)">
     <span class="nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2.2"/></svg></span> Overview
   </div>
-  <div class="nav-item" onclick="switchPanel('giftcards',this)">
-    <span class="nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="8.5" width="17" height="12" rx="3"/><path d="M3.5 13.5h17M12 8.5v12"/><path d="M12 8.5c-1-3-2.2-4.5-4-4.5a2.25 2.25 0 0 0 0 4.5zM12 8.5c1-3 2.2-4.5 4-4.5a2.25 2.25 0 0 1 0 4.5z"/></svg></span> Gift Cards
+  <div class="nav-item" onclick="switchPanel('menu',this)">
+    <span class="nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H16.6"/><path d="M8 2.5c-.8 1 .8 2-.1 3.2M11.5 2.5c-.8 1 .8 2-.1 3.2"/></svg></span> Menu
   </div>
   <div class="nav-item" onclick="switchPanel('homeposts',this)">
     <span class="nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M7.5 9h9M7.5 12.5h9M7.5 16h5.5"/></svg></span> Home Posts
@@ -11286,8 +11286,8 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
   <button class="mnav-item active" onclick="switchPanel('overview',this)" data-panel="overview">
     <span class="mnav-icon"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2.2"/></svg></span><span class="mnav-label">Overview</span>
   </button>
-  <button class="mnav-item" onclick="switchPanel('giftcards',this)" data-panel="giftcards">
-    <span class="mnav-icon"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="8.5" width="17" height="12" rx="3"/><path d="M3.5 13.5h17M12 8.5v12"/><path d="M12 8.5c-1-3-2.2-4.5-4-4.5a2.25 2.25 0 0 0 0 4.5zM12 8.5c1-3 2.2-4.5 4-4.5a2.25 2.25 0 0 1 0 4.5z"/></svg></span><span class="mnav-label">Gift Cards</span>
+  <button class="mnav-item" onclick="switchPanel('menu',this)" data-panel="menu">
+    <span class="mnav-icon"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H16.6"/><path d="M8 2.5c-.8 1 .8 2-.1 3.2M11.5 2.5c-.8 1 .8 2-.1 3.2"/></svg></span><span class="mnav-label">Menu</span>
   </button>
   <button class="mnav-item" onclick="switchPanel('scanner',this)" data-panel="scanner">
     <span class="mnav-icon"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5V6.2A2.2 2.2 0 0 1 6.2 4h2.3M15.5 4h2.3A2.2 2.2 0 0 1 20 6.2v2.3M20 15.5v2.3a2.2 2.2 0 0 1-2.2 2.2h-2.3M8.5 20H6.2A2.2 2.2 0 0 1 4 17.8v-2.3"/><path d="M4 12h16"/></svg></span><span class="mnav-label">Scan</span>
@@ -11415,8 +11415,8 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
         </div>
         <div class="card">
           <div class="card-header">
-            <div class="card-title">Recent Gift Cards</div>
-            <button class="btn btn-ghost btn-sm" onclick="switchPanel('giftcards',null)">View all →</button>
+            <div class="card-title">Menu</div>
+            <button class="btn btn-ghost btn-sm" onclick="switchPanel('menu',null)">Manage →</button>
           </div>
           <div id="ov-giftcards-list"></div>
         </div>
@@ -11426,20 +11426,51 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
     <!-- ══════════════════════════════════════
          PANEL: GIFT CARDS
     ══════════════════════════════════════ -->
-    <div id="panel-giftcards" class="panel">
+    <div id="panel-menu" class="panel">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
         <div>
-          <div class="section-title">Gift Cards</div>
-          <div class="section-sub">Manage gift card designs shown to customers</div>
+          <div class="section-title">Menu Items</div>
+          <div class="section-sub">Manage your full menu catalogue</div>
         </div>
-        <button class="btn btn-primary" onclick="openAddGiftCardModal()">+ Add Gift Card</button>
+        <button class="btn btn-primary" onclick="openAddItemModal()">+ Add Item</button>
       </div>
 
-      <!-- Category filter tabs -->
-      <div id="gc-cat-tabs" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px"></div>
+      <!-- Search + filter -->
+      <div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap">
+        <div class="search-wrap" style="flex:1 1 220px">
+          <span style="color:var(--muted);font-size:15px">🔍</span>
+          <input placeholder="Search menu items..." oninput="filterMenuItems(this.value)" id="menu-search-input">
+        </div>
+        <select class="input-field" style="width:160px;flex:1 1 160px;max-width:100%" onchange="filterMenuCat(this.value)" id="menu-cat-filter">
+          <option value="all">All Categories</option>
+          <option value="hot">Hot Drinks</option>
+          <option value="iced">Iced Drinks</option>
+          <option value="dessert">Desserts</option>
+          <option value="snack">Snacks</option>
+          <option value="brunch">Brunch</option>
+          <option value="juice">Juice</option>
+          <option value="bubble">Bubble Drinks</option>
+        </select>
+      </div>
 
-      <!-- Gift cards grid -->
-      <div id="gc-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px"></div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:50px">Emoji</th>
+              <th>Name</th>
+              <th>Category</th>
+              <th>Description</th>
+              <th>Price</th>
+              <th style="width:90px">Special</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="menu-tbody"></tbody>
+        </table>
+        </div>
+      </div>
     </div>
 
     <!-- ── Photo Crop Modal (shared by Menu, Gift Card, and News photo uploads) ── -->
@@ -14445,14 +14476,14 @@ function toggleMoreMenu() {
 // NAVIGATION
 // ════════════════════════════════════════
 const panelTitles = {
-  overview:'Overview', giftcards:'Gift Cards', homeposts:'Home Posts', treats:'Treats / Offers',
+  overview:'Overview', menu:'Menu', homeposts:'Home Posts', treats:'Treats / Offers',
   cats:'Cats', rewards:'Rewards', customers:'Customers', scanner:'QR Scanner', support:'Support',
   apptexts:'App Texts', welcome:'Welcome Designer', intro:'Intro Video', daily:'Daily Message',
   reservations:'Reservations'
 };
 const panelSubs = {
   overview:"Here's what's happening today",
-  giftcards:'Manage gift card designs shown to customers',
+  menu:'Items shown in the Menu tab of the customer app',
   homeposts:'Feed cards shown on the customer app home screen',
   treats:'Offers shown in the customer app Treats tab',
   cats:'The cats shown in the customer app Cats tab',
@@ -14500,7 +14531,7 @@ function switchPanel(name, clickedEl) {
 
 function renderCurrentPanel() {
   if (currentPanelName === 'overview')     renderOverview();
-  if (currentPanelName === 'giftcards')    renderGiftCardsPanel();
+  if (currentPanelName === 'menu')         renderMenuTable();
   if (currentPanelName === 'homeposts')    renderHomePostsPanel();
   if (currentPanelName === 'treats')       renderTreatsPanel();
   if (currentPanelName === 'customers')    renderCustomersTable();
@@ -14533,19 +14564,19 @@ function renderOverview() {
       </div>`).join('') || '<div style="padding:24px;text-align:center;color:var(--muted)">No customers yet</div>';
   }
 
-  // Recent gift cards
+  // Menu preview (the Gift Cards card became the Menu card)
   const gcEl = document.getElementById('ov-giftcards-list');
   if (gcEl) {
-    const recent = adminData.giftCards.slice(0,4);
-    gcEl.innerHTML = recent.length ? recent.map(g => `
+    const items = adminData.menuItems.slice(0,4);
+    gcEl.innerHTML = items.length ? items.map(i => `
       <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)">
-        ${g.image_url ? `<img src="${g.image_url}" alt="" style="width:48px;height:34px;border-radius:6px;object-fit:cover;flex-shrink:0">` : `<div style="width:48px;height:34px;border-radius:6px;background:linear-gradient(135deg,var(--brown),var(--gold));flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:18px">🎁</div>`}
+        ${i.image_url ? `<img src="${i.image_url}" alt="" style="width:40px;height:40px;border-radius:8px;object-fit:cover;flex-shrink:0">` : `<div style="width:40px;height:40px;border-radius:8px;background:var(--cream,#f5efe6);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:20px">${i.emoji||'☕'}</div>`}
         <div style="flex:1">
-          <div style="font-size:13px;font-weight:500">${g.title||'Untitled'}</div>
-          <div style="font-size:11px;color:var(--muted)">${g.category||'—'}</div>
+          <div style="font-size:13px;font-weight:500">${i.name||'Untitled'}</div>
+          <div style="font-size:11px;color:var(--muted)">${(i.price||0).toLocaleString()} DA</div>
         </div>
       </div>`).join('')
-      : '<div style="padding:24px;text-align:center;color:var(--muted)">No gift cards yet</div>';
+      : '<div style="padding:24px;text-align:center;color:var(--muted)">No menu items yet</div>';
   }
 }
 
