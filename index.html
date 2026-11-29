@@ -11248,6 +11248,9 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
   <div class="nav-item" onclick="switchPanel('reservations',this)">
     <span class="nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="5.2" width="17.6" height="15.6" rx="2.6"/><path d="M3.2 9.6h17.6M8 3.2v4M16 3.2v4"/><path d="M8.4 14h7.2"/></svg></span> Reservations<span id="reservations-nav-badge" class="nav-badge" style="display:none"></span>
   </div>
+  <div class="nav-item" onclick="switchPanel('hours',this)">
+    <span class="nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span> Opening Hours
+  </div>
   <div class="nav-item" onclick="switchPanel('scanner',this)">
     <span class="nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5V6.2A2.2 2.2 0 0 1 6.2 4h2.3M15.5 4h2.3A2.2 2.2 0 0 1 20 6.2v2.3M20 15.5v2.3a2.2 2.2 0 0 1-2.2 2.2h-2.3M8.5 20H6.2A2.2 2.2 0 0 1 4 17.8v-2.3"/><path d="M4 12h16"/></svg></span> QR Scanner
   </div>
@@ -11307,6 +11310,9 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
   <div class="mmore-title">More</div>
   <button class="mmore-row nav-item" onclick="switchPanel('customers',this);toggleMoreMenu()">
     <span class="nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-1a4 4 0 0 1 4-4h3a4 4 0 0 1 4 4v1"/><circle cx="9.5" cy="8" r="3.5"/><path d="M17 14.8a4 4 0 0 1 3 3.87v.83"/><path d="M15.5 4.8a3.5 3.5 0 0 1 0 6.4"/></svg></span> Customers
+  </button>
+  <button class="mmore-row nav-item" onclick="switchPanel('hours',this);toggleMoreMenu()">
+    <span class="nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span> Opening Hours
   </button>
   <button class="mmore-row nav-item" onclick="switchPanel('rewards',this);toggleMoreMenu()">
     <span class="nav-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.2l2.1 4.4c.15.3.43.51.76.56l4.74.68c.82.12 1.15 1.13.55 1.71l-3.43 3.3c-.24.23-.35.56-.29.88l.81 4.6c.14.81-.72 1.43-1.45 1.05l-4.24-2.2a1 1 0 0 0-.92 0l-4.24 2.2c-.73.38-1.59-.24-1.45-1.05l.81-4.6a1 1 0 0 0-.29-.88l-3.43-3.3c-.6-.58-.27-1.59.55-1.71l4.74-.68c.33-.05.61-.26.76-.56z"/></svg></span> Rewards
@@ -11574,6 +11580,15 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
         <input type="file" id="hp-img-input" accept="image/*" style="display:none" onchange="previewPostImage(this)">
       </div>
 
+      <!-- Extra photos: customers swipe through the banner + these -->
+      <div style="margin-bottom:16px">
+        <label style="font-size:13px;font-weight:600;color:var(--text);display:block;margin-bottom:4px">More photos <span style="color:var(--muted);font-weight:400">(optional — makes the post a swipeable carousel)</span></label>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:8px">Customers swipe from the banner to these. Each photo can have a short caption.</div>
+        <div id="hp-extra-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:8px"></div>
+        <button type="button" class="btn btn-ghost btn-sm" id="hp-extra-btn" onclick="document.getElementById('hp-extra-input').click()">+ Add photos</button>
+        <input type="file" id="hp-extra-input" accept="image/*" multiple style="display:none" onchange="addPostExtraPhotos(this)">
+      </div>
+
       <div style="margin-bottom:14px">
         <label style="font-size:13px;font-weight:600;color:var(--text);display:block;margin-bottom:6px">Title <span style="color:var(--muted);font-weight:400">(optional)</span></label>
         <input type="text" id="hp-title" class="input-field" placeholder="e.g. World Cup Treats Have Arrived!" style="width:100%">
@@ -11582,6 +11597,23 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
       <div style="margin-bottom:14px">
         <label style="font-size:13px;font-weight:600;color:var(--text);display:block;margin-bottom:6px">Body Text <span style="color:var(--muted);font-weight:400">(optional)</span></label>
         <textarea id="hp-body" class="input-field" rows="3" placeholder="e.g. Three football inspired donuts. One winning line-up." style="width:100%;resize:vertical"></textarea>
+      </div>
+
+      <!-- Button: where tapping it takes the customer -->
+      <div style="margin-bottom:14px;background:var(--beige);border-radius:12px;padding:12px">
+        <label style="font-size:13px;font-weight:600;color:var(--text);display:block;margin-bottom:6px">Button <span style="color:var(--muted);font-weight:400">(optional — takes the customer somewhere)</span></label>
+        <select id="hp-link-to" class="input-field" onchange="onPostLinkChange()" style="width:100%;margin:0 0 8px">
+          <option value="">No button</option>
+          <option value="menu">Menu</option>
+          <option value="item">A menu item…</option>
+          <option value="cats">Cats</option>
+          <option value="cat">A specific cat…</option>
+          <option value="reserve">Reserve a table</option>
+          <option value="treats">Treats</option>
+          <option value="stores">Store / location</option>
+        </select>
+        <select id="hp-link-id" class="input-field" style="width:100%;margin:0 0 8px;display:none"></select>
+        <input type="text" id="hp-link-label" class="input-field" maxlength="30" placeholder="Button text (optional)" style="width:100%;margin:0;display:none">
       </div>
 
       <div style="margin-bottom:20px">
@@ -12319,6 +12351,101 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
             <button class="btn btn-ghost btn-sm" id="customers-next" onclick="customersPage(1)">Next →</button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════
+         PANEL: OPENING HOURS
+         One JSON row in app_settings (key: opening_hours) plus shop_phone.
+         The customer app shows these on the store page and works out
+         OPEN / CLOSED from them in Algiers time.
+    ══════════════════════════════════════ -->
+    <div id="panel-hours" class="panel">
+      <div class="section-title">Opening Hours</div>
+      <div class="section-sub">Keep these the same as your Google Maps listing. The app shows OPEN or CLOSED from them automatically.</div>
+
+      <div class="card" style="margin-top:18px">
+        <div class="card-title" style="margin-bottom:4px">Weekly hours</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px">If you close after midnight, just put the closing time (e.g. 08:00 – 00:00 or 14:30 – 02:00).</div>
+        <div id="oh-rows">
+          <div class="oh-row" data-day="mon" style="display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border);flex-wrap:wrap;min-width:0">
+            <div style="flex:0 0 88px;font-weight:600;font-size:14px">Monday</div>
+            <input type="time" class="input-field oh-open" value="08:00" style="flex:1 1 96px;max-width:130px;min-width:0;margin:0;padding-left:8px;padding-right:8px">
+            <span style="color:var(--muted)">–</span>
+            <input type="time" class="input-field oh-close" value="00:00" style="flex:1 1 96px;max-width:130px;min-width:0;margin:0;padding-left:8px;padding-right:8px">
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer;margin-left:auto">
+              <input type="checkbox" class="oh-closed" onchange="ohToggleRow(this)"> Closed
+            </label>
+          </div>
+          <div class="oh-row" data-day="tue" style="display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border);flex-wrap:wrap;min-width:0">
+            <div style="flex:0 0 88px;font-weight:600;font-size:14px">Tuesday</div>
+            <input type="time" class="input-field oh-open" value="08:00" style="flex:1 1 96px;max-width:130px;min-width:0;margin:0;padding-left:8px;padding-right:8px">
+            <span style="color:var(--muted)">–</span>
+            <input type="time" class="input-field oh-close" value="00:00" style="flex:1 1 96px;max-width:130px;min-width:0;margin:0;padding-left:8px;padding-right:8px">
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer;margin-left:auto">
+              <input type="checkbox" class="oh-closed" onchange="ohToggleRow(this)"> Closed
+            </label>
+          </div>
+          <div class="oh-row" data-day="wed" style="display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border);flex-wrap:wrap;min-width:0">
+            <div style="flex:0 0 88px;font-weight:600;font-size:14px">Wednesday</div>
+            <input type="time" class="input-field oh-open" value="08:00" style="flex:1 1 96px;max-width:130px;min-width:0;margin:0;padding-left:8px;padding-right:8px">
+            <span style="color:var(--muted)">–</span>
+            <input type="time" class="input-field oh-close" value="00:00" style="flex:1 1 96px;max-width:130px;min-width:0;margin:0;padding-left:8px;padding-right:8px">
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer;margin-left:auto">
+              <input type="checkbox" class="oh-closed" onchange="ohToggleRow(this)"> Closed
+            </label>
+          </div>
+          <div class="oh-row" data-day="thu" style="display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border);flex-wrap:wrap;min-width:0">
+            <div style="flex:0 0 88px;font-weight:600;font-size:14px">Thursday</div>
+            <input type="time" class="input-field oh-open" value="08:00" style="flex:1 1 96px;max-width:130px;min-width:0;margin:0;padding-left:8px;padding-right:8px">
+            <span style="color:var(--muted)">–</span>
+            <input type="time" class="input-field oh-close" value="00:00" style="flex:1 1 96px;max-width:130px;min-width:0;margin:0;padding-left:8px;padding-right:8px">
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer;margin-left:auto">
+              <input type="checkbox" class="oh-closed" onchange="ohToggleRow(this)"> Closed
+            </label>
+          </div>
+          <div class="oh-row" data-day="fri" style="display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border);flex-wrap:wrap;min-width:0">
+            <div style="flex:0 0 88px;font-weight:600;font-size:14px">Friday</div>
+            <input type="time" class="input-field oh-open" value="08:00" style="flex:1 1 96px;max-width:130px;min-width:0;margin:0;padding-left:8px;padding-right:8px">
+            <span style="color:var(--muted)">–</span>
+            <input type="time" class="input-field oh-close" value="00:00" style="flex:1 1 96px;max-width:130px;min-width:0;margin:0;padding-left:8px;padding-right:8px">
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer;margin-left:auto">
+              <input type="checkbox" class="oh-closed" onchange="ohToggleRow(this)"> Closed
+            </label>
+          </div>
+          <div class="oh-row" data-day="sat" style="display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border);flex-wrap:wrap;min-width:0">
+            <div style="flex:0 0 88px;font-weight:600;font-size:14px">Saturday</div>
+            <input type="time" class="input-field oh-open" value="08:00" style="flex:1 1 96px;max-width:130px;min-width:0;margin:0;padding-left:8px;padding-right:8px">
+            <span style="color:var(--muted)">–</span>
+            <input type="time" class="input-field oh-close" value="00:00" style="flex:1 1 96px;max-width:130px;min-width:0;margin:0;padding-left:8px;padding-right:8px">
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer;margin-left:auto">
+              <input type="checkbox" class="oh-closed" onchange="ohToggleRow(this)"> Closed
+            </label>
+          </div>
+          <div class="oh-row" data-day="sun" style="display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border);flex-wrap:wrap;min-width:0">
+            <div style="flex:0 0 88px;font-weight:600;font-size:14px">Sunday</div>
+            <input type="time" class="input-field oh-open" value="08:00" style="flex:1 1 96px;max-width:130px;min-width:0;margin:0;padding-left:8px;padding-right:8px">
+            <span style="color:var(--muted)">–</span>
+            <input type="time" class="input-field oh-close" value="00:00" style="flex:1 1 96px;max-width:130px;min-width:0;margin:0;padding-left:8px;padding-right:8px">
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer;margin-left:auto">
+              <input type="checkbox" class="oh-closed" onchange="ohToggleRow(this)"> Closed
+            </label>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" onclick="ohCopyMonday()">Copy Monday to every day</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="card-title" style="margin-bottom:4px">Shop phone</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Shown on the store page of the app, with a tap-to-call link.</div>
+        <input type="tel" id="oh-phone" class="input-field" placeholder="+213 555 12 34 56" style="max-width:280px">
+      </div>
+
+      <div style="display:flex;align-items:center;gap:12px;margin-top:18px;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="saveOpeningHours()">Save hours</button>
+        <div id="oh-msg" style="display:none;font-size:13px;font-weight:600;color:#2F6B37"></div>
       </div>
     </div>
 
@@ -14479,7 +14606,7 @@ const panelTitles = {
   overview:'Overview', menu:'Menu', homeposts:'Home Posts', treats:'Treats / Offers',
   cats:'Cats', rewards:'Rewards', customers:'Customers', scanner:'QR Scanner', support:'Support',
   apptexts:'App Texts', welcome:'Welcome Designer', intro:'Intro Video', daily:'Daily Message',
-  reservations:'Reservations'
+  reservations:'Reservations', hours:'Opening Hours'
 };
 const panelSubs = {
   overview:"Here's what's happening today",
@@ -14493,6 +14620,7 @@ const panelSubs = {
   support:'Problem reports submitted by customers',
   apptexts:'Wording on the customer welcome screen',
   reservations:'Table requests from the app',
+  hours:'Shown on the store page of the customer app',
   welcome:'Design the first screen customers see',
   intro:'The clip that plays while the app opens',
   daily:'The message every customer gets once a day'
@@ -14542,6 +14670,7 @@ function renderCurrentPanel() {
   if (currentPanelName === 'welcome')      renderWelcomeDesigner();
   if (currentPanelName === 'intro')        renderIntroPanel();
   if (currentPanelName === 'daily')        renderDailyPanel();
+  if (currentPanelName === 'hours')        loadOpeningHours();
 }
 
 // ════════════════════════════════════════
@@ -14760,6 +14889,88 @@ async function deleteGiftCard(id) {
 // ════════════════════════════════════════
 let hpEditingId = null;
 let hpImageFile = null;
+let hpExtraImages = [];
+let hpSaveResult = null;   // [{ url, caption }] — the carousel photos after the banner
+
+const POST_LINK_PLACEHOLDER = { menu: 'See the menu', item: 'See it on the menu', cats: 'Meet our cats', cat: 'Meet this cat',
+                                reserve: 'Reserve a table', treats: 'See the treats', stores: 'Find the café' };
+function onPostLinkChange(selectedId) {
+  const to = document.getElementById('hp-link-to').value;
+  const idSel = document.getElementById('hp-link-id');
+  const label = document.getElementById('hp-link-label');
+  label.style.display = to ? 'block' : 'none';
+  label.placeholder = to ? 'Button text — default: "' + POST_LINK_PLACEHOLDER[to] + '"' : '';
+  if (to === 'item' || to === 'cat') {
+    const opts = to === 'item'
+      ? (adminData.menuItems || []).map(i => ({ v: i.id, t: (i.emoji ? i.emoji + ' ' : '') + i.name }))
+      : (adminData.cats || []).map(c => ({ v: c.id, t: (c.emoji ? c.emoji + ' ' : '') + (c.name || c.id) }));
+    idSel.innerHTML = opts.length
+      ? opts.map(o => `<option value="${String(o.v).replace(/"/g, '&quot;')}">${o.t}</option>`).join('')
+      : `<option value="">${to === 'item' ? 'No menu items yet' : 'No cats saved in the Cats page yet'}</option>`;
+    if (selectedId != null) idSel.value = String(selectedId);
+    idSel.style.display = 'block';
+  } else {
+    idSel.style.display = 'none';
+  }
+}
+function setPostLinkFields(link) {
+  document.getElementById('hp-link-to').value = (link && link.to) || '';
+  document.getElementById('hp-link-label').value = (link && link.label) || '';
+  onPostLinkChange(link ? link.id : null);
+}
+function readPostLinkFields() {
+  const to = document.getElementById('hp-link-to').value;
+  if (!to) return null;
+  const link = { to };
+  if (to === 'item' || to === 'cat') {
+    const raw = document.getElementById('hp-link-id').value;
+    if (!raw) return { error: to === 'item' ? 'Pick the menu item for the button' : 'Pick the cat for the button' };
+    const item = to === 'item' ? (adminData.menuItems || []).find(i => String(i.id) === raw) : null;
+    link.id = item ? item.id : raw;    // keep menu ids as numbers
+  }
+  const label = document.getElementById('hp-link-label').value.trim();
+  if (label) link.label = label;
+  return link;
+}
+
+function renderPostExtraList() {
+  const el = document.getElementById('hp-extra-list');
+  if (!el) return;
+  el.innerHTML = hpExtraImages.map((im, i) => `
+    <div style="display:flex;align-items:center;gap:8px;background:var(--beige);border-radius:10px;padding:6px">
+      <img src="${im.url}" alt="" style="width:64px;height:40px;object-fit:cover;border-radius:6px;flex-shrink:0">
+      <input type="text" class="input-field" placeholder="Caption (optional)" value="${(im.caption || '').replace(/"/g, '&quot;')}"
+        oninput="setPostExtraCaption(${i}, this.value)" style="flex:1;min-width:0;margin:0;padding:8px 10px;font-size:13px">
+      <button type="button" onclick="movePostExtra(${i}, -1)" title="Move up" style="border:none;background:#fff;border-radius:6px;padding:6px 8px;cursor:pointer" ${i === 0 ? 'disabled' : ''}>↑</button>
+      <button type="button" onclick="removePostExtra(${i})" title="Remove" style="border:none;background:#FEE2E2;color:var(--error);border-radius:6px;padding:6px 8px;cursor:pointer">✕</button>
+    </div>`).join('');
+}
+function setPostExtraCaption(i, v) { if (hpExtraImages[i]) hpExtraImages[i].caption = v; }
+function movePostExtra(i, d) {
+  const j = i + d; if (j < 0 || j >= hpExtraImages.length) return;
+  [hpExtraImages[i], hpExtraImages[j]] = [hpExtraImages[j], hpExtraImages[i]];
+  renderPostExtraList();
+}
+function removePostExtra(i) { hpExtraImages.splice(i, 1); renderPostExtraList(); }
+
+// Uploaded straight away, so Save only has to write the list of URLs.
+async function addPostExtraPhotos(input) {
+  const files = Array.from(input.files || []);
+  input.value = '';
+  if (!files.length) return;
+  const btn = document.getElementById('hp-extra-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Uploading…'; }
+  for (const f of files) {
+    const ext  = (f.name.split('.').pop() || 'jpg').toLowerCase();
+    const path = `home-posts/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+    const { error } = await db.storage.from('menu-images').upload(path, f, { upsert: true, cacheControl: IMMUTABLE_CACHE });
+    if (error) { toast('❌ ' + f.name + ': ' + error.message); continue; }
+    const { data: { publicUrl } } = db.storage.from('menu-images').getPublicUrl(path);
+    hpExtraImages.push({ url: publicUrl, caption: '' });
+    renderPostExtraList();
+  }
+  if (btn) { btn.disabled = false; btn.textContent = '+ Add photos'; }
+}
 
 function renderHomePostsPanel() {
   const list = document.getElementById('hp-list');
@@ -14797,6 +15008,8 @@ function renderHomePostsPanel() {
         </div>
         <div style="margin-top:8px">
           <span style="font-size:10px;font-weight:700;background:var(--beige);color:var(--brown);padding:2px 8px;border-radius:10px">Order: ${p.sort_order ?? 0}</span>
+          ${p.link && p.link.to ? `<span style="font-size:10px;font-weight:700;background:var(--beige);color:var(--brown);padding:2px 8px;border-radius:10px;margin-left:4px">🔘 → ${p.link.to}</span>` : ''}
+          ${(Array.isArray(p.images) && p.images.length) ? `<span style="font-size:10px;font-weight:700;background:var(--beige);color:var(--brown);padding:2px 8px;border-radius:10px;margin-left:4px">📷 ${p.images.length + (p.image_url ? 1 : 0)} photos</span>` : ''}
         </div>
       </div>
     </div>
@@ -14806,6 +15019,9 @@ function renderHomePostsPanel() {
 function openAddPostModal() {
   hpEditingId = null;
   hpImageFile = null;
+  hpExtraImages = [];
+  renderPostExtraList();
+  setPostLinkFields(null);
   document.getElementById('hp-modal-title').textContent = 'Add Post';
   document.getElementById('hp-title').value = '';
   document.getElementById('hp-body').value  = '';
@@ -14823,6 +15039,9 @@ function openEditPost(id) {
   if (!p) return;
   hpEditingId = id;
   hpImageFile = null;
+  hpExtraImages = (Array.isArray(p.images) ? p.images : []).filter(i => i && i.url).map(i => ({ url: i.url, caption: i.caption || '' }));
+  renderPostExtraList();
+  setPostLinkFields(p.link || null);
   document.getElementById('hp-modal-title').textContent = 'Edit Post';
   document.getElementById('hp-title').value = p.title || '';
   document.getElementById('hp-body').value  = p.body  || '';
@@ -14855,7 +15074,7 @@ async function savePost() {
   const body       = document.getElementById('hp-body').value.trim();
   const sort_order = parseInt(document.getElementById('hp-sort').value) || 0;
 
-  if (!title && !body && !hpImageFile && !hpEditingId) {
+  if (!title && !body && !hpImageFile && !hpExtraImages.length && !hpEditingId) {
     toast('Please add at least an image, title, or body text'); return;
   }
 
@@ -14877,18 +15096,38 @@ async function savePost() {
     image_url = publicUrl;
   }
 
-  const payload = { title: title || null, body: body || null, image_url, sort_order };
+  const link = readPostLinkFields();
+  if (link && link.error) { toast(link.error); btn.disabled = false; btn.textContent = 'Save Post'; return; }
+  const payload = { title: title || null, body: body || null, image_url, sort_order, link,
+                    images: hpExtraImages.filter(i => i.url).map(i => ({ url: i.url, caption: (i.caption || '').trim() })) };
   let error;
   const isNewPost = !hpEditingId;
 
+  // Until supabase/home_posts_images.sql has been run there is no images
+  // column: save everything else and say what is missing.
+  const noImagesColumn = (e) => e && /images|link/.test(e.message || '') && /column|schema cache/i.test(e.message || '');
+  const savePayload = async (pl) => hpEditingId
+    ? await db.from('home_posts').update(pl).eq('id', hpEditingId)
+    : await db.from('home_posts').insert(pl).select().single();
+  {
+    let res = await savePayload(payload);
+    if (noImagesColumn(res.error)) {
+      const { images, link: lk, ...rest } = payload;
+      res = await savePayload(rest);
+      if (!res.error && (images.length || lk)) toast('⚠️ Photos/button not saved — run home_posts_images.sql in Supabase first');
+      delete payload.images; delete payload.link;
+    }
+    hpSaveResult = res;
+  }
+
   if (hpEditingId) {
-    ({ error } = await db.from('home_posts').update(payload).eq('id', hpEditingId));
+    ({ error } = hpSaveResult);
     if (!error) {
       const i = adminData.homePosts.findIndex(p => p.id === hpEditingId);
       if (i !== -1) Object.assign(adminData.homePosts[i], payload);
     }
   } else {
-    const { data, error: e } = await db.from('home_posts').insert(payload).select().single();
+    const { data, error: e } = hpSaveResult;
     error = e;
     if (!error && data) adminData.homePosts.unshift(data);
   }
@@ -15294,6 +15533,65 @@ const WA_PREFIX_DIGITS = waDigits(WA_PREFIX);
 function waSeedPrefix() {
   const el = document.getElementById('wa-number');
   if (el && !el.value.trim()) el.value = WA_PREFIX;
+}
+
+// ════════════════════════════════════════
+// OPENING HOURS
+// ════════════════════════════════════════
+// app_settings / opening_hours = { mon:{closed,open,close}, … sun } and
+// app_settings / shop_phone. The customer app reads both at launch and live.
+const OH_DAYS = ['mon','tue','wed','thu','fri','sat','sun'];
+
+function ohToggleRow(cb) {
+  const row = cb.closest('.oh-row');
+  row.querySelectorAll('input[type=time]').forEach(i => { i.disabled = cb.checked; i.style.opacity = cb.checked ? 0.35 : 1; });
+}
+
+function ohCopyMonday() {
+  const src = document.querySelector('.oh-row[data-day="mon"]');
+  if (!src) return;
+  const o = src.querySelector('.oh-open').value, c = src.querySelector('.oh-close').value, x = src.querySelector('.oh-closed').checked;
+  document.querySelectorAll('.oh-row').forEach(r => {
+    r.querySelector('.oh-open').value = o; r.querySelector('.oh-close').value = c;
+    const cb = r.querySelector('.oh-closed'); cb.checked = x; ohToggleRow(cb);
+  });
+  toast('Copied — press Save hours to apply');
+}
+
+async function loadOpeningHours() {
+  try {
+    const { data } = await db.from('app_settings').select('key,value').in('key', ['opening_hours', 'shop_phone']);
+    const map = {}; (data || []).forEach(r => { map[r.key] = r.value; });
+    let h = null; try { h = JSON.parse(map.opening_hours || 'null'); } catch (e) {}
+    if (h) OH_DAYS.forEach(d => {
+      const r = document.querySelector('.oh-row[data-day="' + d + '"]'); if (!r || !h[d]) return;
+      r.querySelector('.oh-open').value = h[d].open || '08:00';
+      r.querySelector('.oh-close').value = h[d].close || '00:00';
+      const cb = r.querySelector('.oh-closed'); cb.checked = !!h[d].closed; ohToggleRow(cb);
+    });
+    const ph = document.getElementById('oh-phone');
+    if (ph) ph.value = map.shop_phone || '';
+  } catch (e) { toast('Could not load the hours: ' + e.message); }
+}
+
+async function saveOpeningHours() {
+  const hours = {};
+  for (const d of OH_DAYS) {
+    const r = document.querySelector('.oh-row[data-day="' + d + '"]');
+    const open = r.querySelector('.oh-open').value, close = r.querySelector('.oh-close').value;
+    const closed = r.querySelector('.oh-closed').checked;
+    if (!closed && (!open || !close)) { toast('Fill in both times for every open day'); return; }
+    if (!closed && open === close) { toast('Opening and closing time are the same on ' + d.toUpperCase()); return; }
+    hours[d] = { closed, open: open || '08:00', close: close || '00:00' };
+  }
+  const phone = (document.getElementById('oh-phone')?.value || '').trim();
+  const rows = [{ key: 'opening_hours', value: JSON.stringify(hours) }];
+  if (phone) rows.push({ key: 'shop_phone', value: phone });
+  const { error } = await db.from('app_settings').upsert(rows, { onConflict: 'key' });
+  if (error) { toast('❌ ' + error.message); return; }
+  const msg = document.getElementById('oh-msg');
+  if (msg) { msg.textContent = '✅ Saved — the app shows the new hours now'; msg.style.display = 'block'; setTimeout(() => { msg.style.display = 'none'; }, 5000); }
+  toast('✅ Opening hours saved');
 }
 
 async function loadWhatsAppNumber() {
