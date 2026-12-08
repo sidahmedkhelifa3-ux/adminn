@@ -11469,6 +11469,7 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
               <th>Category</th>
               <th>Description</th>
               <th>Price</th>
+              <th style="width:80px">Priority</th>
               <th style="width:90px">Special</th>
               <th>Actions</th>
             </tr>
@@ -12043,6 +12044,25 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
         <button class="btn btn-gold" onclick="saveAppTexts()">Save texts</button>
         <button class="btn btn-ghost" onclick="resetAppTexts()">Reset to default</button>
         <span id="apptexts-saved-msg" style="font-size:12px;color:var(--green,#27AE60);display:none">✅ Saved — customers see it on their next launch</span>
+      </div>
+
+      <!-- ── Force update ── -->
+      <div class="card" style="margin-top:24px;max-width:900px;border:2px solid var(--gold-light,#F5C842)">
+        <div class="card-title" style="margin-bottom:4px">📲 Required app version</div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:16px">
+          Phones with an app version <strong>older</strong> than this see an <strong>“Update now”</strong> screen and cannot open the app until they update from the store.
+          Publish the new version on the store <strong>first</strong>, then set it here. Leave empty to block nobody.
+        </div>
+        <label style="font-size:12px;font-weight:700;color:var(--muted)">Minimum version</label>
+        <input class="input-field" id="min-app-version" placeholder="e.g. 1.0.5" style="margin:6px 0 14px;width:180px">
+        <label style="font-size:12px;font-weight:700;color:var(--muted)">App Store link (iPhone)</label>
+        <input class="input-field" id="ios-store-url" placeholder="https://apps.apple.com/app/id…" style="margin:6px 0 14px">
+        <label style="font-size:12px;font-weight:700;color:var(--muted)">Play Store link (Android) — optional</label>
+        <input class="input-field" id="android-store-url" placeholder="https://play.google.com/store/apps/details?id=com.heycat.app" style="margin:6px 0 14px">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <button class="btn btn-gold" onclick="saveForceUpdate()">Save</button>
+          <span id="force-update-saved-msg" style="font-size:12px;color:var(--green,#27AE60);display:none">✅ Saved</span>
+        </div>
       </div>
     </div>
 
@@ -12810,7 +12830,7 @@ async function loadAllData() {
   if (gcRes.data) adminData.giftCards  = gcRes.data;
   if (hpRes.data) adminData.homePosts  = hpRes.data;
   if (cRes.data)  adminData.customers  = cRes.data;
-  if (mRes.data)  adminData.menuItems  = mRes.data;
+  if (mRes.data)  adminData.menuItems  = sortMenuByPriority(mRes.data);
   if (msRes.data) adminData.milestones = msRes.data;
   if (trRes.data) adminData.tiers      = trRes.data;
   if (srRes.data) adminData.supportRequests = srRes.data;
@@ -12866,6 +12886,7 @@ async function loadAllData() {
   populateQuickCustomerDropdown();
   // Load free coffee threshold
   await loadFreeCoffeeThreshold();
+  loadForceUpdate();
   // Load customer QR code colours
   loadQrColorSettings();
   // Load the editable welcome-screen wording
@@ -12880,6 +12901,38 @@ async function loadAllData() {
   loadDailyMessages();
 
   renderCounterMenuGrid();
+}
+
+// ════════════════════════════════════════
+// FORCE UPDATE (min_app_version + store links in app_settings)
+// ════════════════════════════════════════
+const FORCE_UPDATE_KEYS = { 'min-app-version': 'min_app_version', 'ios-store-url': 'ios_store_url', 'android-store-url': 'android_store_url' };
+
+async function loadForceUpdate() {
+  try {
+    const { data, error } = await db.from('app_settings').select('key,value').in('key', Object.values(FORCE_UPDATE_KEYS));
+    if (error || !data) return;
+    for (const [inputId, key] of Object.entries(FORCE_UPDATE_KEYS)) {
+      const row = data.find(r => r.key === key);
+      const el = document.getElementById(inputId);
+      if (el) el.value = row ? (row.value || '') : '';
+    }
+  } catch (e) { /* leave fields empty */ }
+}
+
+async function saveForceUpdate() {
+  const v = (document.getElementById('min-app-version').value || '').trim();
+  if (v && !/^\d+(\.\d+){0,3}$/.test(v)) { toast('Version must look like 1.0.5'); return; }
+  const ios = (document.getElementById('ios-store-url').value || '').trim();
+  if (v && !ios && !confirm('No App Store link is set, so iPhones will NOT be blocked. Save anyway?')) return;
+  const rows = Object.entries(FORCE_UPDATE_KEYS).map(([inputId, key]) => ({
+    key, value: (document.getElementById(inputId).value || '').trim()
+  }));
+  const { error } = await db.from('app_settings').upsert(rows, { onConflict: 'key' });
+  if (error) { toast('Error saving: ' + error.message); return; }
+  const msg = document.getElementById('force-update-saved-msg');
+  if (msg) { msg.style.display = 'inline'; setTimeout(() => msg.style.display = 'none', 2500); }
+  toast(v ? '✅ Apps older than ' + v + ' must now update' : '✅ Force update turned off');
 }
 
 // ════════════════════════════════════════
@@ -15467,6 +15520,7 @@ function renderMenuTable() {
   const cat    = document.getElementById('menu-cat-filter')?.value;
   if (search) items = items.filter(i => i.name.toLowerCase().includes(search) || (i.description||'').toLowerCase().includes(search));
   if (cat && cat !== 'all') items = items.filter(i => i.cat === cat);
+  items = sortMenuByPriority(items);
   if (!items.length) { tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:32px;color:var(--muted)">No items found</td></tr>'; return; }
   tbody.innerHTML = items.map(item => `
     <tr>
@@ -15475,6 +15529,14 @@ function renderMenuTable() {
       <td><span class="status-badge status-new" style="text-transform:capitalize">${item.cat}</span></td>
       <td style="font-size:12px;color:var(--muted);max-width:180px">${(item.description||'').substring(0,60)}${(item.description||'').length>60?'…':''}</td>
       <td style="font-weight:700;color:var(--brown)">${(item.price||0).toLocaleString()} DA</td>
+      <td style="text-align:center">${(() => {
+        const sameCat = sortMenuByPriority(adminData.menuItems.filter(i => i.cat === item.cat));
+        const pos = sameCat.findIndex(i => i.id === item.id);
+        return `<div style="display:inline-flex;flex-direction:column;gap:2px">
+          <button class="reward-order-btn" onclick="moveMenuItem(${item.id},'up')" ${pos <= 0 ? 'disabled' : ''} title="Move up">▲</button>
+          <button class="reward-order-btn" onclick="moveMenuItem(${item.id},'down')" ${pos === sameCat.length - 1 ? 'disabled' : ''} title="Move down">▼</button>
+        </div>`;
+      })()}</td>
       <td style="text-align:center">
         <button onclick="toggleMenuItemSpecial(${item.id})" title="${item.is_special ? 'Remove as Today\u2019s Special' : 'Set as Today\u2019s Special (hero banner)'}" style="border:none;background:none;cursor:pointer;font-size:20px;line-height:1;padding:4px">${item.is_special ? '⭐' : '☆'}</button>
       </td>
@@ -15508,6 +15570,44 @@ async function toggleMenuItemSpecial(id) {
   item.is_special = newVal;
   renderMenuTable();
   toast(newVal ? '⭐ ' + item.name + ' set as Today\u2019s Special' : item.name + ' removed as Today\u2019s Special');
+}
+
+// Items with a priority come first (1, 2, 3…); items without one follow, A–Z.
+function sortMenuByPriority(items) {
+  const p = i => (i.priority == null ? Infinity : i.priority);
+  return [...items].sort((a, b) => p(a) - p(b) || (a.name || '').localeCompare(b.name || ''));
+}
+
+// ▲/▼ arrows: move an item one place up or down inside its category, then
+// renumber that whole category 1, 2, 3… so the order is always clean.
+let menuMoveBusy = false;
+async function moveMenuItem(id, direction) {
+  if (menuMoveBusy) return;
+  const item = adminData.menuItems.find(i => i.id === id);
+  if (!item) return;
+  const list = sortMenuByPriority(adminData.menuItems.filter(i => i.cat === item.cat));
+  const idx = list.findIndex(i => i.id === id);
+  const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
+  if (idx === -1 || swapIdx < 0 || swapIdx >= list.length) return;
+  [list[idx], list[swapIdx]] = [list[swapIdx], list[idx]];
+
+  const changed = list
+    .map((it, i) => ({ it, priority: i + 1 }))
+    .filter(x => x.it.priority !== x.priority);
+
+  menuMoveBusy = true;
+  try {
+    const results = await Promise.all(changed.map(x =>
+      db.from('menu_items').update({ priority: x.priority }).eq('id', x.it.id)));
+    const failed = results.find(r => r.error);
+    if (failed) { toast('Error reordering: ' + failed.error.message); return; }
+    changed.forEach(x => { x.it.priority = x.priority; });
+    adminData.menuItems = sortMenuByPriority(adminData.menuItems);
+    renderMenuTable();
+    renderCounterMenuGrid();
+  } finally {
+    menuMoveBusy = false;
+  }
 }
 
 function filterMenuItems(q) { renderMenuTable(); }
@@ -16462,6 +16562,7 @@ async function saveEditMenuItem(id) {
   if (error) { toast('Error: ' + error.message); return; }
   const item = adminData.menuItems.find(i => i.id === id);
   if (item) Object.assign(item, { name, cat, emoji, price, description: desc, pts, image_url });
+  adminData.menuItems = sortMenuByPriority(adminData.menuItems);
   closeModal('modal-add-item');
   // Reset modal for add
   const addBtn = document.querySelector('#modal-add-item .modal-footer .btn-primary');
@@ -16521,7 +16622,7 @@ async function addMenuItem() {
   const { data, error } = await db.from('menu_items').insert({ name, cat, emoji, price, description: desc, pts, image_url }).select().single();
   if (error) { toast('Error: ' + error.message); return; }
   adminData.menuItems.push(data);
-  adminData.menuItems.sort((a,b)=>a.name.localeCompare(b.name));
+  adminData.menuItems = sortMenuByPriority(adminData.menuItems);
   closeModal('modal-add-item');
   renderMenuTable();
   renderCounterMenuGrid();
