@@ -12886,6 +12886,7 @@ async function loadAllData() {
   populateQuickCustomerDropdown();
   // Load free coffee threshold
   await loadFreeCoffeeThreshold();
+  renderCustomersTable();   // free-coffee counts depend on the threshold just loaded
   loadForceUpdate();
   // Load customer QR code colours
   loadQrColorSettings();
@@ -12965,6 +12966,7 @@ async function saveFreeCoffeeThreshold() {
     .upsert({ key: 'free_coffee_da', value: String(val) }, { onConflict: 'key' });
   if (error) { toast('Error saving: ' + error.message); return; }
   window.FREE_COFFEE_DA = val;
+  renderCustomersTable();
   const current = document.getElementById('free-coffee-current');
   if (current) current.textContent = val.toLocaleString() + ' DA';
   const msg = document.getElementById('free-coffee-saved-msg');
@@ -16970,7 +16972,9 @@ function filterCustomers(q) {
       <td>
         <div style="display:flex;gap:6px">
           <button onclick="addBonusPoints('${c.id}')" style="border:1.5px solid var(--brown);background:transparent;color:var(--brown);border-radius:6px;padding:5px 10px;font-size:11px;cursor:pointer;font-weight:600">+ Amount</button>
-          <button onclick="redeemFreeDrink('${c.id}')" style="border:1.5px solid var(--gold);background:transparent;color:var(--gold);border-radius:6px;padding:5px 10px;font-size:11px;cursor:pointer;font-weight:600">🎁 Redeem</button>
+          ${freeCoffeesOf(c) > 0
+            ? `<button onclick="giveFreeCoffee('${c.id}')" style="border:none;background:var(--gold);color:#fff;border-radius:6px;padding:5px 10px;font-size:11px;cursor:pointer;font-weight:700">☕ Give free coffee (${freeCoffeesOf(c)})</button>`
+            : `<button disabled title="No free coffee earned yet" style="border:1.5px solid var(--border,#e5e0da);background:transparent;color:var(--muted);border-radius:6px;padding:5px 10px;font-size:11px;font-weight:600;cursor:not-allowed">☕ 0</button>`}
           <button onclick="deleteCustomer('${c.id}')" style="border:none;background:#FEE2E2;color:var(--error);border-radius:6px;padding:5px 10px;font-size:11px;cursor:pointer;font-weight:600">Remove</button>
         </div>
       </td>
@@ -17414,6 +17418,9 @@ function showScanResultFor(c) {
         </div>
       </div>
 
+      <!-- Free coffees waiting (filled in by renderScanFreeCoffee) -->
+      <div id="scan-free-coffee">${scanFreeCoffeeHtml(c)}</div>
+
       <!-- AMOUNT (keypad) mode -->
       <div id="scan-amount-mode">
         <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:2px">Amount spent</div>
@@ -17541,6 +17548,8 @@ async function confirmScanPoints() {
     const newPts  = (c.points||0) + pts;
     const newTier = calculateTier(newPts);
     const newDrinkProgress = (c.drink_progress||0) + pts;
+    // How many NEW free coffees this purchase completed (goal crossed)
+    const earnedFree = Math.floor(newDrinkProgress / freeCoffeeGoal()) - freeCoffeesOf(c);
 
     const { error } = await db.from('profiles').update({ points: newPts, tier: newTier, drink_progress: newDrinkProgress }).eq('id', customerId);
     if (error) throw error;
@@ -17579,7 +17588,7 @@ async function confirmScanPoints() {
 
     scanFeedback(true);   // celebratory buzz + beep on a completed transaction
     const scanResult = document.getElementById('scan-result');
-    if (scanResult) scanResult.innerHTML = `<div style="padding:20px;text-align:center;color:var(--muted);animation:scanResultIn 0.35s ease"><div style="font-size:36px;margin-bottom:8px">🎉</div><div style="font-size:15px;color:var(--brown);font-weight:700;margin-bottom:4px">+${pts.toLocaleString()} DA added for ${escapeHtml(c.name)}!</div><span style="font-size:12px">${escapeHtml(itemsSummary)}</span><button class="btn btn-gold" style="width:100%;margin-top:16px" onclick="scanNextCustomer()">📷 Scan Next Customer</button></div>`;
+    if (scanResult) scanResult.innerHTML = `<div style="padding:20px;text-align:center;color:var(--muted);animation:scanResultIn 0.35s ease"><div style="font-size:36px;margin-bottom:8px">🎉</div><div style="font-size:15px;color:var(--brown);font-weight:700;margin-bottom:4px">+${pts.toLocaleString()} DA added for ${escapeHtml(c.name)}!</div><span style="font-size:12px">${escapeHtml(itemsSummary)}</span>${earnedFree > 0 ? `<div style="margin-top:12px;background:#FFF6DC;border:1.5px solid var(--gold);border-radius:10px;padding:10px;font-size:14px;font-weight:700;color:var(--brown)">☕ ${escapeHtml(c.name)} just earned ${earnedFree > 1 ? earnedFree + ' free coffees' : 'a free coffee'}!</div>` : ''}<div id="scan-free-coffee" style="margin-top:12px">${scanFreeCoffeeHtml(c)}</div><button class="btn btn-gold" style="width:100%;margin-top:16px" onclick="scanNextCustomer()">📷 Scan Next Customer</button></div>`;
     toast(`✅ Added ${pts.toLocaleString()} DA to ${c.name}`);
     // Remembered so a miskeyed amount can be fixed without editing the customer
     recordLastAward(historyRow && historyRow.id, customerId, c.name, pts, itemsSummary);
@@ -17725,27 +17734,69 @@ async function addBonusPoints(customerId, ptsOverride) {
   recordLastAward(historyRow && historyRow.id, customerId, name, pts, 'Admin bonus');
 }
 
-// Manually reset a customer's free-drink progress bar to 0.
-// This does NOT touch `points` or `tier` — those stay lifetime/cumulative.
-// Only triggered by staff, never automatic.
-async function redeemFreeDrink(customerId) {
-  const name = customerName(customerId);
-  const c = adminData.customers.find(c => c.id === customerId);
-  if (!c) return;
-  const current = c.drink_progress || 0;
-  if (!confirm(`Reset ${name}'s free-drink progress to 0?\n\nCurrent progress: ${current.toLocaleString()} DA\n\nOnly do this after the free drink has actually been handed over.`)) return;
+// ── Free coffees ─────────────────────────────────────────────────
+// drink_progress keeps counting up. Every full goal (Rewards → Free Coffee
+// Threshold) is one free coffee waiting; the customer's bar shows only what is
+// left over, so it "returns to zero" at the goal. Giving a coffee takes one
+// goal's worth off, which removes it from the customer's app (live).
+// `points` and `tier` are lifetime and never touched here.
+function freeCoffeeGoal() { return window.FREE_COFFEE_DA || 5000; }
+function freeCoffeesOf(c) { return Math.floor(((c && c.drink_progress) || 0) / freeCoffeeGoal()); }
 
-  const { error } = await db.from('profiles').update({ drink_progress: 0 }).eq('id', customerId);
-  if (error) { toast('Error: ' + error.message); return; }
-
-  await db.from('points_history').insert({
-    customer_id: customerId, type: 'redeem', description: 'Free drink redeemed', pts: -current
-  });
-
-  c.drink_progress = 0;
-  renderCustomersTable();
-  toast(`🎁 Free drink redeemed for ${name} — progress reset to 0`);
+function scanFreeCoffeeHtml(c) {
+  const n = freeCoffeesOf(c);
+  if (n < 1) return '';
+  return `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:#FFF6DC;border:1.5px solid var(--gold);border-radius:12px;padding:10px 12px;margin-bottom:16px;text-align:left">
+      <div style="font-size:14px;font-weight:700;color:var(--brown)">☕ ${n} free coffee${n > 1 ? 's' : ''} waiting</div>
+      <button class="btn btn-gold" style="padding:8px 14px;font-size:13px" onclick="giveFreeCoffee('${c.id}')">Give 1</button>
+    </div>`;
 }
+
+let givingFreeCoffee = false;
+async function giveFreeCoffee(customerId) {
+  if (givingFreeCoffee) return;
+  const c = adminData.customers.find(x => x.id === customerId);
+  if (!c) return;
+  const name = customerName(customerId);
+  if (!confirm(`Give 1 free coffee to ${name}?\n\nOnly confirm once the coffee is actually handed over.`)) return;
+
+  givingFreeCoffee = true;
+  try {
+    // Read the live value: the customer may have earned more on another device.
+    const { data: cur, error: readErr } = await db.from('profiles')
+      .select('drink_progress').eq('id', customerId).single();
+    if (readErr) { toast('Error: ' + readErr.message); return; }
+    const goal = freeCoffeeGoal();
+    const have = (cur && cur.drink_progress) || 0;
+    if (have < goal) {
+      c.drink_progress = have; refreshFreeCoffeeViews(c);
+      toast(`${name} has no free coffee to collect`); return;
+    }
+    const next = have - goal;
+    const { error } = await db.from('profiles').update({ drink_progress: next }).eq('id', customerId);
+    if (error) { toast('Error: ' + error.message); return; }
+
+    await db.from('points_history').insert({
+      customer_id: customerId, type: 'redeem', description: 'Free coffee given', pts: -goal
+    });
+
+    c.drink_progress = next;
+    refreshFreeCoffeeViews(c);
+    const left = freeCoffeesOf(c);
+    toast(`☕ Free coffee given to ${name}` + (left ? ` — ${left} more waiting` : ''));
+  } finally {
+    givingFreeCoffee = false;
+  }
+}
+
+function refreshFreeCoffeeViews(c) {
+  renderCustomersTable();
+  const box = document.getElementById('scan-free-coffee');
+  if (box && scanSelection && scanSelection.customerId === c.id) box.innerHTML = scanFreeCoffeeHtml(c);
+}
+
+// Old name, still referenced by older markup/bookmarks.
+function redeemFreeDrink(customerId) { return giveFreeCoffee(customerId); }
 
 // ════════════════════════════════════════
 // FIX THE LAST AMOUNT ADDED
