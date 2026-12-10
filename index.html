@@ -12055,8 +12055,8 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
         </div>
         <label style="font-size:12px;font-weight:700;color:var(--muted)">Minimum version</label>
         <input class="input-field" id="min-app-version" placeholder="e.g. 1.0.5" style="margin:6px 0 14px;width:180px">
-        <label style="font-size:12px;font-weight:700;color:var(--muted)">App Store link (iPhone)</label>
-        <input class="input-field" id="ios-store-url" placeholder="https://apps.apple.com/app/id…" style="margin:6px 0 14px">
+        <label style="font-size:12px;font-weight:700;color:var(--muted)">App Store link (iPhone) — optional, HEYCAT's link is built in</label>
+        <input class="input-field" id="ios-store-url" placeholder="https://apps.apple.com/app/id6829544609" style="margin:6px 0 14px">
         <label style="font-size:12px;font-weight:700;color:var(--muted)">Play Store link (Android) — optional</label>
         <input class="input-field" id="android-store-url" placeholder="https://play.google.com/store/apps/details?id=com.heycat.app" style="margin:6px 0 14px">
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
@@ -12925,7 +12925,6 @@ async function saveForceUpdate() {
   const v = (document.getElementById('min-app-version').value || '').trim();
   if (v && !/^\d+(\.\d+){0,3}$/.test(v)) { toast('Version must look like 1.0.5'); return; }
   const ios = (document.getElementById('ios-store-url').value || '').trim();
-  if (v && !ios && !confirm('No App Store link is set, so iPhones will NOT be blocked. Save anyway?')) return;
   const rows = Object.entries(FORCE_UPDATE_KEYS).map(([inputId, key]) => ({
     key, value: (document.getElementById(inputId).value || '').trim()
   }));
