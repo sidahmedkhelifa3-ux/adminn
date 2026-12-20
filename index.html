@@ -11996,6 +11996,26 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
         </div>
         <div style="margin-top:12px;font-size:12px;color:var(--muted)">Current threshold: <strong id="free-coffee-current">—</strong></div>
       </div>
+
+      <!-- ── Loyalty tiers (member card) ── -->
+      <div class="card" style="margin-bottom:24px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px">
+          <div class="card-title" style="margin:0">Loyalty Tiers</div>
+          <button class="btn btn-gold" onclick="openAddTierModal()">+ Add tier</button>
+        </div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:14px">A customer's tier comes from the total DA they have ever spent. Each tier's name, colour and benefits appear on their member card in the app.</div>
+        <div id="tiers-list"></div>
+      </div>
+
+      <!-- ── Challenges ── -->
+      <div class="card" style="margin-bottom:24px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px">
+          <div class="card-title" style="margin:0">Challenges</div>
+          <button class="btn btn-gold" onclick="openChallengeModal()">+ New challenge</button>
+        </div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:14px">Write your own challenges. Customers see them on their member card with their progress. When one is completed, the scanner shows the reward with a <strong>Give</strong> button.</div>
+        <div id="challenges-list"><div style="color:var(--muted);font-size:13px">Loading…</div></div>
+      </div>
     </div>
 
     <!-- ══════════════════════════════════════
@@ -12355,7 +12375,7 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
           <thead>
             <tr>
               <th>Customer</th>
-              <th>Email</th>
+              <th>Phone / Email</th>
               <th>Orders</th>
               <th>DA Spent</th>
             </tr>
@@ -12621,6 +12641,19 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
             <div class="card-title" style="margin-bottom:14px">Last Amount Added</div>
             <div id="last-award-body"></div>
           </div>
+          <!-- Everything that happened on one day (today by default) — filled by loadDayHistory() -->
+          <div class="card" id="day-history-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+              <div class="card-title" style="margin:0" id="day-history-title">Today's History</div>
+              <div style="display:flex;gap:8px;align-items:center">
+                <input type="date" class="input-field" id="day-history-date" style="width:auto;padding:6px 10px;font-size:13px"
+                  onchange="loadDayHistory()">
+                <button class="btn btn-ghost" style="padding:6px 12px;font-size:12px" onclick="loadDayHistory()">Refresh</button>
+              </div>
+            </div>
+            <div id="day-history-summary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin-bottom:12px"></div>
+            <div id="day-history-list" style="max-height:420px;overflow-y:auto"></div>
+          </div>
           <div class="card">
             <div class="card-title" style="margin-bottom:14px">Quick Amount Add</div>
             <div class="input-group">
@@ -12730,9 +12763,47 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
     <div class="modal-title" id="tier-modal-title">Add Loyalty Tier</div>
     <div class="input-group"><label class="input-label">Tier Name</label><input class="input-field" id="tr-name" placeholder="e.g. Gold"></div>
     <div class="input-group"><label class="input-label">DA Required (spending threshold)</label><input class="input-field" type="number" id="tr-pts" placeholder="e.g. 10000"></div>
+    <div class="input-group"><label class="input-label">Benefits — one per line (shown on the customer's member card)</label>
+      <textarea class="input-field" id="tr-benefits" rows="4" style="resize:vertical;font-family:inherit" placeholder="10% off every pastry&#10;Free size upgrade&#10;Birthday cake"></textarea></div>
+    <div class="input-group"><label class="input-label">Card colour</label>
+      <input type="color" id="tr-color" value="#8E949B" style="width:64px;height:38px;border:none;background:none;cursor:pointer"></div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('modal-add-tier')">Cancel</button>
       <button class="btn btn-primary" id="tier-modal-save-btn">Add Tier</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Challenge Modal -->
+<div class="modal-overlay" id="modal-challenge">
+  <div class="modal" style="max-height:90vh;overflow-y:auto">
+    <div class="modal-title" id="ch-modal-title">New Challenge</div>
+    <div>
+      <input type="hidden" id="ch-emoji">
+      <div class="input-group"><label class="input-label">Title</label><input class="input-field" id="ch-title" maxlength="60" placeholder="e.g. Coffee lover of December"></div>
+    </div>
+    <div class="input-group"><label class="input-label">Description (what the customer has to do)</label>
+      <textarea class="input-field" id="ch-desc" rows="2" style="resize:vertical;font-family:inherit" placeholder="e.g. Visit us 5 different days this month"></textarea></div>
+    <div class="input-group"><label class="input-label">Reward</label><input class="input-field" id="ch-reward" maxlength="80" placeholder="e.g. A free cheesecake"></div>
+    <div class="input-group"><label class="input-label">How is it counted?</label>
+      <select class="input-field" id="ch-kind" onchange="syncChallengeKind()">
+        <option value="visits">Visits: different days with a purchase</option>
+        <option value="spend">DA spent</option>
+        <option value="manual">Staff check: anything else, staff confirm at the counter</option>
+      </select></div>
+    <div class="input-group" id="ch-target-group"><label class="input-label" id="ch-target-label">Number of visits</label>
+      <input class="input-field" type="number" min="1" id="ch-target" placeholder="5" style="width:160px"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="input-group"><label class="input-label">Starts (optional)</label><input class="input-field" type="date" id="ch-start"></div>
+      <div class="input-group"><label class="input-label">Ends (optional)</label><input class="input-field" type="date" id="ch-end"></div>
+    </div>
+    <div class="input-group"><label class="input-label">Who can see it</label>
+      <div id="ch-tiers" style="display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px"></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px">Tick nothing = every customer.</div></div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0 4px"><input type="checkbox" id="ch-active" checked> Active (visible in the app)</label>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-challenge')">Cancel</button>
+      <button class="btn btn-primary" id="ch-save-btn" onclick="saveChallenge()">Save</button>
     </div>
   </div>
 </div>
@@ -14685,7 +14756,7 @@ function switchPanel(name, clickedEl) {
     stopCameraScan();
   }
   if (currentPanelName === 'scanner' && name !== 'scanner') releaseWarmCamera();
-  if (name === 'scanner') prewarmCamera();
+  if (name === 'scanner') { prewarmCamera(); loadDayHistory(); }
   // A video in a hidden panel keeps decoding. Stop it on the way out.
   if (currentPanelName === 'intro' && name !== 'intro') {
     const pv = document.getElementById('iv-preview-video');
@@ -14718,7 +14789,7 @@ function renderCurrentPanel() {
   if (currentPanelName === 'treats')       renderTreatsPanel();
   if (currentPanelName === 'customers')    renderCustomersTable();
   if (currentPanelName === 'cats')         renderCatsPanel();
-  if (currentPanelName === 'rewards')      { renderRewardsTable(); renderTiersTable(); }
+  if (currentPanelName === 'rewards')      { renderRewardsTable(); renderTiersTable(); loadChallenges(); }
   if (currentPanelName === 'support')      renderSupportTable();
   if (currentPanelName === 'reservations') renderReservationsPanel();
   if (currentPanelName === 'welcome')      renderWelcomeDesigner();
@@ -16770,9 +16841,11 @@ function renderTiersTable() {
         <button class="reward-order-btn" onclick="moveLoyaltyTier(${t.id},'up')" ${i===0?'disabled':''} title="Move up">▲</button>
         <button class="reward-order-btn" onclick="moveLoyaltyTier(${t.id},'down')" ${i===items.length-1?'disabled':''} title="Move down">▼</button>
       </div>
-      <div class="reward-card-emoji">🏅</div>
+      <div class="reward-card-emoji"><span style="display:inline-block;width:26px;height:26px;border-radius:50%;background:${/^#[0-9a-f]{6}$/i.test(t.color||'') ? t.color : (TIER_DEFAULT_COLORS[String(t.name||'').toLowerCase()] || '#6B3F1F')}"></span></div>
       <div class="reward-card-pts">${(t.pts_required||0).toLocaleString()} DA</div>
-      <div class="reward-card-desc"><strong>${t.name}</strong></div>
+      <div class="reward-card-desc"><strong>${escapeHtml(t.name)}</strong>${t.benefits
+        ? `<div style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.5">${String(t.benefits).split(/\r?\n/).filter(s => s.trim()).map(s => '✦ ' + escapeHtml(s.trim())).join('<br>')}</div>`
+        : `<div style="font-size:11px;color:var(--muted);margin-top:4px">No benefits written yet — press Edit</div>`}</div>
       <div class="reward-card-actions">
         <button onclick="editLoyaltyTier(${t.id})" style="border:1.5px solid var(--brown);background:transparent;color:var(--brown);border-radius:6px;padding:6px 12px;font-size:11px;cursor:pointer;font-weight:600">Edit</button>
         <button onclick="deleteLoyaltyTier(${t.id},'${(t.name||'').replace(/'/g,"\\'")}')" style="border:none;background:#FEE2E2;color:var(--error);border-radius:6px;padding:6px 12px;font-size:11px;cursor:pointer;font-weight:600">Del</button>
@@ -16783,11 +16856,22 @@ function renderTiersTable() {
 function openAddTierModal() {
   document.getElementById('tr-name').value = '';
   document.getElementById('tr-pts').value  = '';
+  document.getElementById('tr-benefits').value = '';
+  document.getElementById('tr-color').value = '#8E949B';
   document.getElementById('tier-modal-title').textContent = 'Add Loyalty Tier';
   const saveBtn = document.getElementById('tier-modal-save-btn');
   saveBtn.textContent = 'Add Tier';
   saveBtn.onclick = addLoyaltyTier;
   document.getElementById('modal-add-tier').classList.add('open');
+}
+
+// Default card colours, matching the customer app's built-in ones
+const TIER_DEFAULT_COLORS = { bronze: '#8C5A3C', silver: '#8E949B', gold: '#B8862F', platinum: '#4A5361', diamond: '#3B6E8F' };
+function tierExtras() {
+  return {
+    benefits: (document.getElementById('tr-benefits').value || '').trim() || null,
+    color: document.getElementById('tr-color').value || null,
+  };
 }
 
 async function addLoyaltyTier() {
@@ -16797,7 +16881,7 @@ async function addLoyaltyTier() {
   const nextOrder = adminData.tiers.length
     ? Math.max(...adminData.tiers.map(t => t.sort_order || 0)) + 1
     : 1;
-  const { data, error } = await db.from('loyalty_tiers').insert({ name, pts_required: pts, sort_order: nextOrder }).select().single();
+  const { data, error } = await db.from('loyalty_tiers').insert({ name, pts_required: pts, sort_order: nextOrder, ...tierExtras() }).select().single();
   if (error) { toast('Error: ' + error.message); return; }
   adminData.tiers.push(data);
   closeModal('modal-add-tier');
@@ -16810,6 +16894,8 @@ function editLoyaltyTier(id) {
   if (!t) return;
   document.getElementById('tr-name').value = t.name || '';
   document.getElementById('tr-pts').value  = t.pts_required;
+  document.getElementById('tr-benefits').value = t.benefits || '';
+  document.getElementById('tr-color').value = t.color || TIER_DEFAULT_COLORS[String(t.name || '').toLowerCase()] || '#6B3F1F';
   document.getElementById('tier-modal-title').textContent = 'Edit Loyalty Tier';
   const saveBtn = document.getElementById('tier-modal-save-btn');
   saveBtn.textContent = 'Save Changes';
@@ -16821,10 +16907,11 @@ async function saveEditLoyaltyTier(id) {
   const name = document.getElementById('tr-name').value.trim();
   const pts  = parseInt(document.getElementById('tr-pts').value);
   if (!name || isNaN(pts) || pts < 0) { toast('Tier name and a valid points value are required'); return; }
-  const { error } = await db.from('loyalty_tiers').update({ name, pts_required: pts }).eq('id', id);
+  const extras = tierExtras();
+  const { error } = await db.from('loyalty_tiers').update({ name, pts_required: pts, ...extras }).eq('id', id);
   if (error) { toast('Error: ' + error.message); return; }
   const t = adminData.tiers.find(t => t.id === id);
-  if (t) Object.assign(t, { name, pts_required: pts });
+  if (t) Object.assign(t, { name, pts_required: pts, ...extras });
   closeModal('modal-add-tier');
   renderTiersTable();
   toast('✅ Loyalty tier updated');
@@ -16837,6 +16924,214 @@ async function deleteLoyaltyTier(id, name) {
   adminData.tiers = adminData.tiers.filter(t => t.id !== id);
   renderTiersTable();
   toast('🗑 Loyalty tier deleted');
+}
+
+// ════════════════════════════════════════
+// CHALLENGES
+// Written here, shown on the customer's member card. Progress is counted from
+// points_history (visits = different days with a purchase, spend = DA total)
+// inside the challenge's dates; "manual" ones are confirmed by staff. A
+// challenge_claims row means the reward was handed over — one per customer.
+// ════════════════════════════════════════
+adminData.challenges = adminData.challenges || [];
+let editingChallengeId = null;
+
+const CH_KIND_LABEL = { visits: 'visits', spend: 'DA spent', manual: 'Staff check' };
+
+async function loadChallenges() {
+  const list = document.getElementById('challenges-list');
+  const { data, error } = await db.from('challenges').select('*').order('sort_order').order('created_at');
+  if (error) {
+    if (list) list.innerHTML = `<div style="color:var(--error);font-size:13px">Challenges are not set up in the database yet (${escapeHtml(error.message)}).</div>`;
+    return;
+  }
+  adminData.challenges = data || [];
+  renderChallengesList();
+}
+
+function challengeWhen(c) {
+  const f = d => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  if (c.starts_on && c.ends_on) return `${f(c.starts_on)} → ${f(c.ends_on)}`;
+  if (c.starts_on) return `from ${f(c.starts_on)}`;
+  if (c.ends_on) return `until ${f(c.ends_on)}`;
+  return 'no end date';
+}
+
+function renderChallengesList() {
+  const list = document.getElementById('challenges-list');
+  if (!list) return;
+  if (!adminData.challenges.length) {
+    list.innerHTML = '<div style="text-align:center;padding:24px;color:var(--muted);font-size:13px">No challenges yet — press “+ New challenge”.</div>';
+    return;
+  }
+  list.innerHTML = adminData.challenges.map(c => `
+    <div class="reward-card" style="${c.active ? '' : 'opacity:0.55'}">
+      <div class="reward-card-desc" style="flex:1">
+        <strong>${escapeHtml(c.title)}</strong> ${c.active ? '' : '<span style="font-size:11px;color:var(--muted)">(hidden)</span>'}
+        ${c.description ? `<div style="font-size:12px;color:var(--muted);margin-top:2px">${escapeHtml(c.description)}</div>` : ''}
+        <div style="font-size:12px;margin-top:4px">Reward: ${escapeHtml(c.reward)}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px">
+          ${c.kind === 'manual' ? 'Staff check' : `${(c.target||1).toLocaleString()} ${CH_KIND_LABEL[c.kind]}`}
+          · ${challengeWhen(c)} · ${c.tiers && c.tiers.length ? c.tiers.map(escapeHtml).join(', ') : 'Everyone'}
+        </div>
+      </div>
+      <div class="reward-card-actions">
+        <button onclick="openChallengeModal(${c.id})" style="border:1.5px solid var(--brown);background:transparent;color:var(--brown);border-radius:6px;padding:6px 12px;font-size:11px;cursor:pointer;font-weight:600">Edit</button>
+        <button onclick="deleteChallenge(${c.id})" style="border:none;background:#FEE2E2;color:var(--error);border-radius:6px;padding:6px 12px;font-size:11px;cursor:pointer;font-weight:600">Del</button>
+      </div>
+    </div>`).join('');
+}
+
+function syncChallengeKind() {
+  const kind = document.getElementById('ch-kind').value;
+  document.getElementById('ch-target-group').style.display = kind === 'manual' ? 'none' : '';
+  document.getElementById('ch-target-label').textContent = kind === 'spend' ? 'DA to spend' : 'Number of visits';
+  document.getElementById('ch-target').placeholder = kind === 'spend' ? '10000' : '5';
+}
+
+function openChallengeModal(id) {
+  const c = id ? adminData.challenges.find(x => x.id === id) : null;
+  editingChallengeId = c ? c.id : null;
+  document.getElementById('ch-modal-title').textContent = c ? 'Edit Challenge' : 'New Challenge';
+  document.getElementById('ch-emoji').value  = c ? (c.emoji || '') : '';
+  document.getElementById('ch-title').value  = c ? c.title : '';
+  document.getElementById('ch-desc').value   = c ? (c.description || '') : '';
+  document.getElementById('ch-reward').value = c ? c.reward : '';
+  document.getElementById('ch-kind').value   = c ? c.kind : 'visits';
+  document.getElementById('ch-target').value = c && c.kind !== 'manual' ? c.target : '';
+  document.getElementById('ch-start').value  = c ? (c.starts_on || '') : '';
+  document.getElementById('ch-end').value    = c ? (c.ends_on || '') : '';
+  document.getElementById('ch-active').checked = c ? !!c.active : true;
+  const chosen = (c && c.tiers) || [];
+  const tiers = [...(adminData.tiers || [])].sort((a,b) => (a.pts_required||0) - (b.pts_required||0));
+  document.getElementById('ch-tiers').innerHTML = tiers.length
+    ? tiers.map(t => `<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" class="ch-tier" value="${escapeHtml(t.name)}" ${chosen.includes(t.name) ? 'checked' : ''}> ${escapeHtml(t.name)}</label>`).join('')
+    : '<span style="color:var(--muted)">No tiers yet — the challenge is shown to everyone.</span>';
+  syncChallengeKind();
+  document.getElementById('modal-challenge').classList.add('open');
+}
+
+let savingChallenge = false;
+async function saveChallenge() {
+  if (savingChallenge) return;
+  const kind   = document.getElementById('ch-kind').value;
+  const title  = document.getElementById('ch-title').value.trim();
+  const reward = document.getElementById('ch-reward').value.trim();
+  const target = kind === 'manual' ? 1 : parseInt(document.getElementById('ch-target').value);
+  const starts_on = document.getElementById('ch-start').value || null;
+  const ends_on   = document.getElementById('ch-end').value || null;
+  if (!title || !reward) { toast('Title and reward are required'); return; }
+  if (!target || target < 1) { toast(kind === 'spend' ? 'Enter the DA to spend' : 'Enter the number of visits'); return; }
+  if (starts_on && ends_on && ends_on < starts_on) { toast('The end date is before the start date'); return; }
+  const tiers = Array.from(document.querySelectorAll('#ch-tiers .ch-tier:checked')).map(x => x.value);
+  const row = {
+    emoji: document.getElementById('ch-emoji').value.trim() || '🏆',
+    title, reward, kind, target, starts_on, ends_on,
+    description: document.getElementById('ch-desc').value.trim() || null,
+    tiers: tiers.length ? tiers : null,
+    active: document.getElementById('ch-active').checked,
+  };
+  savingChallenge = true;
+  try {
+    let res;
+    if (editingChallengeId) res = await db.from('challenges').update(row).eq('id', editingChallengeId).select().single();
+    else {
+      row.sort_order = adminData.challenges.length ? Math.max(...adminData.challenges.map(c => c.sort_order || 0)) + 1 : 1;
+      res = await db.from('challenges').insert(row).select().single();
+    }
+    if (res.error) { toast('Error: ' + res.error.message); return; }
+    if (editingChallengeId) adminData.challenges = adminData.challenges.map(c => c.id === editingChallengeId ? res.data : c);
+    else adminData.challenges.push(res.data);
+    closeModal('modal-challenge');
+    renderChallengesList();
+    toast(editingChallengeId ? '✅ Challenge updated' : '✅ Challenge created, customers see it now');
+  } finally { savingChallenge = false; }
+}
+
+async function deleteChallenge(id) {
+  const c = adminData.challenges.find(x => x.id === id);
+  if (!c || !confirm(`Delete the challenge "${c.title}"?\n\nIt disappears from every customer's app. To hide it for a while instead, press Edit and untick Active.`)) return;
+  const { error } = await db.from('challenges').delete().eq('id', id);
+  if (error) { toast('Error: ' + error.message); return; }
+  adminData.challenges = adminData.challenges.filter(x => x.id !== id);
+  renderChallengesList();
+  toast('🗑 Challenge deleted');
+}
+
+// ── Scanner: this customer's challenges ──
+async function loadScanChallenges(c) {
+  const box = document.getElementById('scan-challenges');
+  if (!box) return;
+  try {
+    const { data: chs, error } = await db.from('challenges').select('*').eq('active', true).order('sort_order');
+    if (error || !chs || !chs.length) { box.innerHTML = ''; return; }
+    scanChallengeCache = chs;
+    const tierName = calculateTier(c.points || 0);
+    const now = new Date();
+    const start = ch => new Date(ch.starts_on ? ch.starts_on + 'T00:00:00' : ch.created_at);
+    const end   = ch => ch.ends_on ? new Date(ch.ends_on + 'T23:59:59') : null;
+    const mine = chs.filter(ch => (!ch.tiers || !ch.tiers.length || ch.tiers.includes(tierName))
+      && start(ch) <= now && (!end(ch) || end(ch) >= now));
+    if (!mine.length) { box.innerHTML = ''; return; }
+
+    const auto = mine.filter(ch => ch.kind !== 'manual');
+    const [{ data: claims }, earnsRes] = await Promise.all([
+      db.from('challenge_claims').select('challenge_id').eq('customer_id', c.id),
+      auto.length
+        ? db.from('points_history').select('pts, created_at, description').eq('customer_id', c.id).eq('type', 'earn')
+            .gte('created_at', new Date(Math.min(...auto.map(ch => start(ch).getTime()))).toISOString()).limit(1000)
+        : Promise.resolve({ data: [] }),
+    ]);
+    const claimed = new Set((claims || []).map(k => k.challenge_id));
+    const earns = ((earnsRes && earnsRes.data) || []).filter(h => !/bonus/i.test(h.description || ''));
+
+    const rows = mine.filter(ch => !claimed.has(ch.id)).map(ch => {
+      const inWin = earns.filter(h => { const d = new Date(h.created_at); return d >= start(ch) && (!end(ch) || d <= end(ch)); });
+      const value = ch.kind === 'visits' ? new Set(inWin.map(h => new Date(h.created_at).toDateString())).size
+                  : ch.kind === 'spend'  ? inWin.reduce((s, h) => s + (h.pts || 0), 0) : 0;
+      const done = ch.kind !== 'manual' && value >= (ch.target || 1);
+      let right;
+      if (done) right = `<button class="btn btn-gold" style="padding:7px 12px;font-size:12px" onclick="giveChallengeReward('${c.id}', ${ch.id})">Give</button>`;
+      else if (ch.kind === 'manual') right = `<button class="btn btn-ghost" style="padding:7px 10px;font-size:12px" onclick="giveChallengeReward('${c.id}', ${ch.id})">Give</button>`;
+      else right = `<span style="font-size:12px;color:var(--muted);white-space:nowrap">${Math.min(value, ch.target).toLocaleString()} / ${ch.target.toLocaleString()}${ch.kind === 'spend' ? ' DA' : ''}</span>`;
+      return { done, html: `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(0,0,0,0.06)">
+          <div style="flex:1;min-width:0;text-align:left">
+            <div style="font-size:13px;font-weight:700;color:var(--brown)">${escapeHtml(ch.title)}</div>
+            <div style="font-size:11px;color:var(--muted)">Reward: ${escapeHtml(ch.reward)}</div>
+          </div>${right}</div>` };
+    });
+    if (!rows.length) { box.innerHTML = ''; return; }
+    rows.sort((a, b) => b.done - a.done);       // rewards ready to give come first
+    const ready = rows.filter(r => r.done).length;
+    box.innerHTML = `<div style="background:var(--beige);border-radius:12px;padding:10px 12px;margin-bottom:16px;${ready ? 'border:1.5px solid var(--gold)' : ''}">
+        <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;text-align:left;margin-bottom:2px">
+          Challenges${ready ? ` · ${ready} reward${ready > 1 ? 's' : ''} to give` : ''}</div>
+        ${rows.map(r => r.html).join('')}</div>`;
+  } catch (e) {
+    console.warn('[HEYCAT] scan challenges:', e);
+    box.innerHTML = '';
+  }
+}
+
+let givingChallenge = false;
+let scanChallengeCache = [];
+async function giveChallengeReward(customerId, challengeId) {
+  if (givingChallenge) return;
+  const c = adminData.customers.find(x => x.id === customerId);
+  const ch = scanChallengeCache.concat(adminData.challenges || []).find(x => x.id === challengeId);
+  const what = ch ? `"${ch.reward}" (${ch.title})` : 'this reward';
+  if (!confirm(`Give ${what} to ${customerName(customerId)}?\n\nOnly confirm once it is actually handed over.`)) return;
+  givingChallenge = true;
+  try {
+    const { data: auth } = await db.auth.getUser();
+    const { error } = await db.from('challenge_claims').insert({
+      challenge_id: challengeId, customer_id: customerId, given_by: auth && auth.user ? auth.user.id : null,
+    });
+    if (error) {
+      toast(error.code === '23505' ? 'This reward was already given to this customer' : 'Error: ' + error.message);
+    } else { toast('Reward given'); loadDayHistory(); }
+    if (c) loadScanChallenges(c);
+  } finally { givingChallenge = false; }
 }
 
 async function moveLoyaltyTier(id, direction) {
@@ -16920,6 +17215,21 @@ function customersPage(delta) {
   if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+// Phone (tap to call, plus WhatsApp) and/or email. Phone sign-ups have no
+// email, which is why this column used to look empty for them.
+function customerContactHtml(c) {
+  const parts = [];
+  const phone = String(c.phone || '').replace(/\p{Cf}/gu, '').trim();
+  if (phone) {
+    const d = phone.replace(/\D/g, '');
+    const intl = /^0[567]\d{8}$/.test(d) ? '213' + d.slice(1) : /^[567]\d{8}$/.test(d) ? '213' + d : d.replace(/^00/, '');
+    parts.push(`<div style="white-space:nowrap"><a href="tel:+${intl}" style="color:var(--brown);font-weight:600;text-decoration:none">${escapeHtml(phone)}</a>
+      <a href="https://wa.me/${intl}" target="_blank" rel="noopener" title="WhatsApp" style="margin-left:6px;font-size:11px;color:#1E8E4E;font-weight:700;text-decoration:none">WhatsApp</a></div>`);
+  }
+  if (c.email) parts.push(`<div>${escapeHtml(c.email)}</div>`);
+  return parts.join('') || '<span style="opacity:0.6">—</span>';
+}
+
 function filterCustomers(q) {
   const tbody = document.getElementById('customers-tbody');
   if (!tbody) return;
@@ -16927,7 +17237,11 @@ function filterCustomers(q) {
   let customers = adminData.customers;
   if (search) customers = customers.filter(c =>
     (c.name || '').toLowerCase().includes(search) ||
-    (c.email || '').toLowerCase().includes(search)
+    (c.email || '').toLowerCase().includes(search) ||
+    // phone matches however it was typed: "0555 12…", "+213 555…", "555…"
+    (search.replace(/\D/g, '').length >= 3 &&
+      (c.phone || '').replace(/\D/g, '').replace(/^(00)?213/, '0')
+        .includes(search.replace(/\D/g, '').replace(/^(00)?213/, '0').replace(/^0/, '')))
   );
 
   const pager = document.getElementById('customers-pager');
@@ -16960,11 +17274,11 @@ function filterCustomers(q) {
     <tr>
       <td>
         <div style="display:flex;align-items:center;gap:10px">
-          <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--brown),var(--gold));display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:14px;flex-shrink:0">${(c.name||'?')[0].toUpperCase()}</div>
+          <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--brown),var(--gold));display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:14px;flex-shrink:0">${escapeHtml((c.name||'?')[0].toUpperCase())}</div>
           <div style="font-size:13px;font-weight:600">${escapeHtml(c.name || 'Unknown')}</div>
         </div>
       </td>
-      <td style="font-size:12px;color:var(--muted)">${escapeHtml(c.email)}</td>
+      <td style="font-size:12px;color:var(--muted);line-height:1.5">${customerContactHtml(c)}</td>
       <td style="text-align:center;font-weight:600">${c.orders_count||0}</td>
       <td style="font-weight:700;color:var(--brown)">${(c.points||0).toLocaleString()} DA</td>
       <td><span class="status-badge status-${c.tier||'Bronze'}">${c.tier||'Bronze'}</span></td>
@@ -16991,6 +17305,105 @@ function customerName(id) {
   const c = adminData.customers.find(x => x.id === id);
   return (c && c.name) || 'this customer';
 }
+
+// ════════════════════════════════════════
+// DAY HISTORY (scanner page) — every purchase added, free coffee given and
+// challenge reward handed over on one day, newest first. Today by default;
+// the date box shows any other day.
+// ════════════════════════════════════════
+function dayHistoryDateStr(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+var dayHistoryLoading = false;
+async function loadDayHistory() {
+  const list = document.getElementById('day-history-list');
+  const input = document.getElementById('day-history-date');
+  if (!list || !input) return;
+  if (dayHistoryLoading) { dayHistoryAgain = true; return; }   // run once more after this one
+  const todayStr = dayHistoryDateStr(new Date());
+  if (!input.value) input.value = todayStr;
+  input.max = todayStr;
+  const [y, m, d] = input.value.split('-').map(Number);
+  const from = new Date(y, m - 1, d), to = new Date(y, m - 1, d + 1);   // local day
+  const isToday = input.value === todayStr;
+  document.getElementById('day-history-title').textContent = isToday ? "Today's History"
+    : 'History · ' + from.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+
+  dayHistoryLoading = true;
+  if (!list.children.length) list.innerHTML = '<div style="text-align:center;padding:16px;color:var(--muted);font-size:13px">Loading…</div>';
+  try {
+    const [hRes, cRes] = await Promise.all([
+      db.from('points_history').select('id, customer_id, type, description, pts, created_at')
+        .gte('created_at', from.toISOString()).lt('created_at', to.toISOString())
+        .order('created_at', { ascending: false }).limit(1000),
+      db.from('challenge_claims').select('challenge_id, customer_id, given_at')
+        .gte('given_at', from.toISOString()).lt('given_at', to.toISOString()).limit(500),
+    ]);
+    if (hRes.error) throw hRes.error;
+    const rows = (hRes.data || []).map(h => ({
+      at: new Date(h.created_at), customer: h.customer_id, kind: h.type === 'redeem' ? 'free' : (/bonus/i.test(h.description || '') ? 'bonus' : 'sale'),
+      text: h.description || '', pts: h.pts || 0,
+    }));
+    (cRes.data || []).forEach(k => {
+      const ch = (adminData.challenges || []).find(x => x.id === k.challenge_id);
+      rows.push({ at: new Date(k.given_at), customer: k.customer_id, kind: 'challenge',
+        text: ch ? `${ch.reward} (${ch.title})` : 'Challenge reward', pts: 0 });
+    });
+    rows.sort((a, b) => b.at - a.at);
+
+    const sales = rows.filter(r => r.kind === 'sale');
+    const total = sales.reduce((s, r) => s + r.pts, 0);
+    const people = new Set(sales.map(r => r.customer)).size;
+    const freeN = rows.filter(r => r.kind === 'free').length;
+    const tile = (v, l) => `<div style="background:var(--beige);border-radius:10px;padding:10px 6px;text-align:center">
+        <div style="font-size:17px;font-weight:800;color:var(--brown)">${v}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px">${l}</div></div>`;
+    document.getElementById('day-history-summary').innerHTML =
+      tile(total.toLocaleString() + ' DA', 'Total added') + tile(sales.length, 'Scans') +
+      tile(people, 'Customers') + tile(freeN, 'Free coffees');
+
+    if (!rows.length) {
+      list.innerHTML = `<div style="text-align:center;padding:16px;color:var(--muted);font-size:13px">Nothing yet ${isToday ? 'today' : 'on this day'}.</div>`;
+      return;
+    }
+    const tag = {
+      sale: ['Purchase', '#E8F5EC', '#22703F'], free: ['Free coffee', '#FFF6DC', '#8A5A00'],
+      bonus: ['Bonus', '#EEF0FF', '#3B4BA8'], challenge: ['Challenge', '#F3E8FF', '#6B2FA3'],
+    };
+    list.innerHTML = rows.map(r => {
+      const [label, bg, fg] = tag[r.kind];
+      const amount = r.kind === 'sale' || r.kind === 'bonus' ? `+${r.pts.toLocaleString()} DA` : 'Given';
+      return `<div style="display:flex;align-items:center;gap:12px;padding:10px 2px;border-top:1px solid rgba(0,0,0,0.06)">
+          <div style="font-size:12px;font-weight:700;color:var(--muted);width:44px;flex-shrink:0;font-variant-numeric:tabular-nums">
+            ${r.at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</div>
+          <div style="flex:1;min-width:0;text-align:left">
+            <div style="font-size:13px;font-weight:700;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+              ${escapeHtml(customerName(r.customer) === 'this customer' ? 'Unknown customer' : customerName(r.customer))}</div>
+            <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(r.text)}</div>
+          </div>
+          <span style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;background:${bg};color:${fg};white-space:nowrap">${label}</span>
+          <div style="font-size:13px;font-weight:800;color:var(--brown);min-width:76px;text-align:right;white-space:nowrap">${amount}</div>
+        </div>`;
+    }).join('');
+  } catch (e) {
+    console.warn('[HEYCAT] day history:', e);
+    list.innerHTML = `<div style="text-align:center;padding:16px;color:var(--error);font-size:13px">Could not load the history: ${escapeHtml(e.message || String(e))}</div>`;
+  } finally {
+    dayHistoryLoading = false;
+    if (dayHistoryAgain) { dayHistoryAgain = false; loadDayHistory(); }
+    // Opened straight on the scanner: customers may still be loading, so the
+    // names come in a moment later.
+    else if (!(adminData.customers || []).length && dayHistoryNameRetries++ < 10) setTimeout(loadDayHistory, 2000);
+  }
+}
+var dayHistoryAgain = false, dayHistoryNameRetries = 0;   // var: safe if called before this line runs
+// Keep today's list fresh while the scanner page is open (other staff phones scan too)
+setInterval(() => {
+  if (typeof currentPanelName !== 'undefined' && currentPanelName === 'scanner' && !document.hidden) {
+    const input = document.getElementById('day-history-date');
+    if (input && (!input.value || input.value === dayHistoryDateStr(new Date()))) { input.value = ''; loadDayHistory(); }
+  }
+}, 60000);
 
 async function deleteCustomer(id) {
   const name = customerName(id);
@@ -17420,6 +17833,9 @@ function showScanResultFor(c) {
       <!-- Free coffees waiting (filled in by renderScanFreeCoffee) -->
       <div id="scan-free-coffee">${scanFreeCoffeeHtml(c)}</div>
 
+      <!-- Challenges: rewards to give / progress (filled by loadScanChallenges) -->
+      <div id="scan-challenges"></div>
+
       <!-- AMOUNT (keypad) mode -->
       <div id="scan-amount-mode">
         <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:2px">Amount spent</div>
@@ -17446,6 +17862,7 @@ function showScanResultFor(c) {
     </div>`;
 
   updateScanPointsTotal();
+  loadScanChallenges(c);
   scanFeedback(true);       // buzz + beep + green pulse the instant a customer is matched
   scrollToScanResult();     // bring the result into view (esp. on phones)
 }
@@ -17587,7 +18004,8 @@ async function confirmScanPoints() {
 
     scanFeedback(true);   // celebratory buzz + beep on a completed transaction
     const scanResult = document.getElementById('scan-result');
-    if (scanResult) scanResult.innerHTML = `<div style="padding:20px;text-align:center;color:var(--muted);animation:scanResultIn 0.35s ease"><div style="font-size:36px;margin-bottom:8px">🎉</div><div style="font-size:15px;color:var(--brown);font-weight:700;margin-bottom:4px">+${pts.toLocaleString()} DA added for ${escapeHtml(c.name)}!</div><span style="font-size:12px">${escapeHtml(itemsSummary)}</span>${earnedFree > 0 ? `<div style="margin-top:12px;background:#FFF6DC;border:1.5px solid var(--gold);border-radius:10px;padding:10px;font-size:14px;font-weight:700;color:var(--brown)">☕ ${escapeHtml(c.name)} just earned ${earnedFree > 1 ? earnedFree + ' free coffees' : 'a free coffee'}!</div>` : ''}<div id="scan-free-coffee" style="margin-top:12px">${scanFreeCoffeeHtml(c)}</div><button class="btn btn-gold" style="width:100%;margin-top:16px" onclick="scanNextCustomer()">📷 Scan Next Customer</button></div>`;
+    if (scanResult) scanResult.innerHTML = `<div style="padding:20px;text-align:center;color:var(--muted);animation:scanResultIn 0.35s ease"><div style="font-size:36px;margin-bottom:8px">🎉</div><div style="font-size:15px;color:var(--brown);font-weight:700;margin-bottom:4px">+${pts.toLocaleString()} DA added for ${escapeHtml(c.name)}!</div><span style="font-size:12px">${escapeHtml(itemsSummary)}</span>${earnedFree > 0 ? `<div style="margin-top:12px;background:#FFF6DC;border:1.5px solid var(--gold);border-radius:10px;padding:10px;font-size:14px;font-weight:700;color:var(--brown)">☕ ${escapeHtml(c.name)} just earned ${earnedFree > 1 ? earnedFree + ' free coffees' : 'a free coffee'}!</div>` : ''}<div id="scan-free-coffee" style="margin-top:12px">${scanFreeCoffeeHtml(c)}</div><div id="scan-challenges"></div><button class="btn btn-gold" style="width:100%;margin-top:16px" onclick="scanNextCustomer()">📷 Scan Next Customer</button></div>`;
+    loadScanChallenges(c);   // this purchase may have just completed a challenge
     toast(`✅ Added ${pts.toLocaleString()} DA to ${c.name}`);
     // Remembered so a miskeyed amount can be fixed without editing the customer
     recordLastAward(historyRow && historyRow.id, customerId, c.name, pts, itemsSummary);
@@ -17781,6 +18199,7 @@ async function giveFreeCoffee(customerId) {
 
     c.drink_progress = next;
     refreshFreeCoffeeViews(c);
+    loadDayHistory();
     const left = freeCoffeesOf(c);
     toast(`☕ Free coffee given to ${name}` + (left ? ` — ${left} more waiting` : ''));
   } finally {
@@ -17824,12 +18243,14 @@ function recordLastAward(historyId, customerId, customerName, pts, description) 
   lastAward = { historyId, customerId, customerName, pts, description, at: Date.now() };
   try { localStorage.setItem(LAST_AWARD_KEY, JSON.stringify(lastAward)); } catch (e) {}
   renderLastAwardCard();
+  loadDayHistory();
 }
 
 function clearLastAward() {
   lastAward = null;
   try { localStorage.removeItem(LAST_AWARD_KEY); } catch (e) {}
   renderLastAwardCard();
+  loadDayHistory();
 }
 
 function renderLastAwardCard() {
