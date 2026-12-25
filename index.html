@@ -10685,6 +10685,9 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
   font-size:15px;min-width:90px;flex-shrink:0;
 }
 .reward-card-desc{flex:1;font-size:14px;color:var(--text)}
+.reward-card-pts .rc-name{display:block;font-family:var(--font-display);font-size:15px;font-weight:700;color:var(--dark,#2C1A0E)}
+.reward-card-pts .rc-sub{display:block;font-family:'Inter',sans-serif;font-size:12px;font-weight:600;color:var(--gold);margin-top:2px}
+.reward-card-pts:has(.rc-name){min-width:130px}
 .reward-card-actions{display:flex;gap:6px;flex-shrink:0}
 
 /* ══ TOAST ══ */
@@ -10919,26 +10922,61 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
     width:100%;
   }
 
-  /* ── Reward cards: comfortable stacked layout ── */
+  /* ── Reward / tier / challenge cards: three clean rows on a phone ──
+     1) icon + title/amount   2) text, full width   3) ▲▼ left, Edit/Del right */
   .reward-card{
-    flex-wrap:wrap;
-    gap:10px;
+    display:grid;
+    grid-template-columns:auto minmax(0,1fr) auto;
+    grid-template-areas:"icon pts pts" "desc desc desc" "order . actions";
+    align-items:center;
+    gap:10px 12px;
     padding:14px;
     border-radius:12px;
-    align-items:flex-start;
   }
-  .reward-card-order{ flex-direction:row; gap:4px; }
-  .reward-card-order .reward-order-btn{ width:28px; height:28px; font-size:13px; }
-  .reward-card-emoji{ font-size:28px; width:36px; }
-  .reward-card-pts{ font-size:14px; min-width:0; flex:1; }
-  .reward-card-desc{ font-size:13px; width:100%; order:5; }
-  .reward-card-actions{ margin-left:auto; }
+  .reward-card-emoji{ grid-area:icon; font-size:26px; width:auto; min-width:28px; line-height:1; }
+  .reward-card-pts{ grid-area:pts; font-size:15px; min-width:0; }
+  .reward-card-desc{ grid-area:desc; font-size:13px; min-width:0; flex:none !important; line-height:1.5; }
+  .reward-card-order{ grid-area:order; flex-direction:row; gap:6px; }
+  .reward-card-actions{ grid-area:actions; justify-self:end; gap:8px; }
   .reward-card-actions button{ padding:7px 14px; font-size:12px; }
+  .reward-card > :only-child, .reward-card-desc:first-child{ grid-column:1 / -1 }
+  .reward-card-desc:first-child{ grid-row:1 }
+  .reward-card-desc:first-child ~ .reward-card-actions{ grid-row:2; grid-column:1 / -1 }
 
-  /* ── Tables: horizontal scroll ── */
-  .table-scroll{ overflow-x:auto; -webkit-overflow-scrolling:touch; border-radius:12px; }
-  .data-table{ min-width:580px; font-size:12px; }
-  .data-table th, .data-table td{ padding:10px 12px; }
+  /* ── Tables become a list of cards on a phone ──
+     Each row is a card; every cell shows its column name on the left
+     (data-label, filled in by labelTableCells) and its value on the right.
+     The first cell (photo / name) is the card's heading, actions sit at the end. */
+  .table-scroll{ overflow:visible; border-radius:12px; }
+  .data-table{ min-width:0 !important; font-size:13px; display:block; width:100%; }
+  .data-table thead{ display:none; }
+  .data-table tbody{ display:block; }
+  .data-table tr{ display:block; padding:14px 16px; border-bottom:1px solid var(--border); }
+  .data-table tr:last-child{ border-bottom:none; }
+  /* label in the left column, the value (one or more lines) in the right one */
+  .data-table td{ display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:14px; row-gap:0;
+    align-items:center; justify-items:end;
+    padding:5px 0 !important; border:none !important; text-align:right !important; width:auto !important;
+    max-width:none !important; min-width:0; overflow-wrap:break-word; }
+  .data-table td > *{ grid-column:2; max-width:100%; }
+  .data-table td::before{ content:attr(data-label); grid-column:1; grid-row:1 / span 6; justify-self:start; text-align:left;
+    font-size:11px; font-weight:600; letter-spacing:.4px; text-transform:uppercase; color:var(--muted); }
+  .data-table td[data-label=""]::before{ display:none; }
+  .data-table td:first-child, .data-table td[data-label=""]{ grid-template-columns:minmax(0,1fr); }
+  .data-table td:first-child > *, .data-table td[data-label=""] > *{ grid-column:1; }
+  .data-table td:first-child{ justify-items:start; text-align:left !important; padding-bottom:8px !important; font-size:14px; }
+  .data-table td:first-child::before{ display:none; }
+  .data-table td.td-actions{ display:flex; justify-content:flex-end; gap:8px; padding-top:10px !important; flex-wrap:wrap; }
+  .data-table td.td-actions::before{ display:none; }
+  .data-table td[colspan]{ justify-items:center; text-align:center !important; }
+  .data-table td:empty{ display:none; }
+  /* menu: photo on the left, the item's name as the card title beside it */
+  .data-table td:first-child:has(.menu-thumb, .menu-thumb-emoji){ float:left; margin:0 14px 6px 0; padding:0 !important; }
+  .data-table td:first-child:has(.menu-thumb, .menu-thumb-emoji) + td{ grid-template-columns:minmax(0,1fr);
+    justify-items:start; text-align:left !important; min-height:48px; align-content:center; }
+  .data-table td:first-child:has(.menu-thumb, .menu-thumb-emoji) + td::before{ display:none; }
+  .data-table td:first-child:has(.menu-thumb, .menu-thumb-emoji) + td > *{ grid-column:1; font-size:15px !important; }
+  .data-table tr::after{ content:''; display:block; clear:both; }
 
   /* ── Buttons: larger tap targets ── */
   .btn{ padding:12px 22px; font-size:13px; border-radius:999px; }
@@ -11043,13 +11081,34 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
   /* Bottom sheets have to clear the home indicator. */
   .modal{ padding-bottom:calc(28px + env(safe-area-inset-bottom)); }
 
-  /* Wide tables scroll sideways inside their own box; make that discoverable
-     instead of leaving half a column clipped with no hint. */
-  .table-scroll{
-    scroll-snap-type:x proximity;
-    -webkit-mask-image:linear-gradient(90deg,#000 92%,transparent 100%);
-    mask-image:linear-gradient(90deg,#000 92%,transparent 100%);
-  }
+
+  /* ── Search + filter rows: search on its own line, filter underneath ── */
+  .panel div[style*="display:flex"]:has(> .search-wrap){ flex-wrap:wrap; }
+  .panel div[style*="display:flex"]:has(> .search-wrap) > .search-wrap{ flex:1 1 100% !important; min-width:0; }
+  .panel div[style*="display:flex"]:has(> .search-wrap) > select{
+    flex:1 1 100% !important; width:100% !important; max-width:100% !important; min-height:46px; }
+
+  /* ── Page headers with an "+ Add" button: the button stays on one line ── */
+  .panel > div:first-child:has(> .btn), .panel > div:first-child:has(> div > .btn){ gap:12px; align-items:center; }
+  .panel > div:first-child .btn{ white-space:nowrap; flex-shrink:0; }
+  .panel > div:first-child > div:first-child{ min-width:0; }
+
+  /* ── Scanner: today's numbers as a 2 × 2 block, not four tall rows ── */
+  #panel-scanner .card #day-history-summary{ grid-template-columns:1fr 1fr !important; gap:8px !important; }
+
+  /* ── Home posts, treats, cats: full title on top, buttons underneath ── */
+  :is(#hp-list, #tr-list, #cat-list) div[style*="justify-content:space-between"]{ flex-direction:column; gap:10px !important; }
+  :is(#hp-list, #tr-list, #cat-list) div[style*="justify-content:space-between"] > div:first-child{ width:100%; }
+  :is(#hp-list, #tr-list, #cat-list) div[style*="text-overflow:ellipsis"]{ white-space:normal !important; }
+  :is(#hp-list, #tr-list, #cat-list) div[style*="flex-shrink:0"]:has(> button){ flex-wrap:wrap; }
+
+  /* ── Required app version: each label above its box ── */
+  #min-app-version{ width:100% !important; }
+  .card:has(#min-app-version) > label{ display:block; }
+
+  /* ── Designer pages: never wider than the phone ── */
+  #wd-wrap, #iv-wrap{ grid-template-columns:minmax(0,1fr) !important; }
+  #wd-wrap > *, #iv-wrap > *{ min-width:0; }
 
   /* ── Cat modal media slots ──
      Each slot is a 150px tile beside a flex:1 column of help text. On a phone
@@ -12389,6 +12448,8 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
               <th>Phone / Email</th>
               <th>Orders</th>
               <th>DA Spent</th>
+              <th>Tier</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody id="customers-tbody"></tbody>
@@ -16003,6 +16064,35 @@ function escHtml(s) {
 }
 function escAttr(s) { return escHtml(s); }
 
+// ── Phone tables ──
+// On a phone each table row is shown as a card (CSS, max-width:768px). Every
+// cell needs its column name for that, so it is copied from the header onto
+// the cells, again each time a table's rows are redrawn.
+function labelTableCells(table) {
+  const heads = [...table.querySelectorAll('thead th')].map(th => th.textContent.trim());
+  table.querySelectorAll('tbody tr').forEach(tr => {
+    [...tr.children].forEach((td, i) => {
+      if (td.tagName !== 'TD') return;
+      const h = td.hasAttribute('colspan') ? '' : (heads[i] || '');
+      const isActions = /^actions?$/i.test(h) || (h === '' && i > 0 && td.querySelector('button'));
+      td.classList.toggle('td-actions', !!isActions);
+      const label = isActions ? '' : h;
+      if (td.getAttribute('data-label') !== label) td.setAttribute('data-label', label);
+    });
+  });
+}
+function watchTables() {
+  document.querySelectorAll('table.data-table').forEach(table => {
+    labelTableCells(table);
+    const body = table.tBodies[0];
+    if (!body || body._labelled) return;
+    body._labelled = true;
+    new MutationObserver(() => labelTableCells(table)).observe(body, { childList: true });
+  });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchTables);
+else watchTables();
+
 async function loadCats() {
   try {
     const { data, error } = await db.from('app_settings')
@@ -16882,7 +16972,7 @@ function renderRewardsTable() {
         <button class="reward-order-btn" onclick="moveRewardTier(${m.id},'down')" ${i===items.length-1?'disabled':''} title="Move down">▼</button>
       </div>
       <div class="reward-card-emoji">${m.emoji || '🎁'}</div>
-      <div class="reward-card-pts">💰 ${m.pts.toLocaleString()} DA</div>
+      <div class="reward-card-pts">${m.pts.toLocaleString()} DA</div>
       <div class="reward-card-desc">${m.description || ''}</div>
       <div class="reward-card-actions">
         <button onclick="editRewardTier(${m.id})" style="border:1.5px solid var(--brown);background:transparent;color:var(--brown);border-radius:6px;padding:6px 12px;font-size:11px;cursor:pointer;font-weight:600">Edit</button>
@@ -17006,10 +17096,10 @@ function renderTiersTable() {
         <button class="reward-order-btn" onclick="moveLoyaltyTier(${t.id},'down')" ${i===items.length-1?'disabled':''} title="Move down">▼</button>
       </div>
       <div class="reward-card-emoji"><span style="display:inline-block;width:26px;height:26px;border-radius:50%;background:${/^#[0-9a-f]{6}$/i.test(t.color||'') ? t.color : (TIER_DEFAULT_COLORS[String(t.name||'').toLowerCase()] || '#6B3F1F')}"></span></div>
-      <div class="reward-card-pts">${(t.pts_required||0).toLocaleString()} DA</div>
-      <div class="reward-card-desc"><strong>${escapeHtml(t.name)}</strong>${t.benefits
-        ? `<div style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.5">${String(t.benefits).split(/\r?\n/).filter(s => s.trim()).map(s => '✦ ' + escapeHtml(s.trim())).join('<br>')}</div>`
-        : `<div style="font-size:11px;color:var(--muted);margin-top:4px">No benefits written yet — press Edit</div>`}</div>
+      <div class="reward-card-pts"><span class="rc-name">${escapeHtml(t.name)}</span><span class="rc-sub">From ${(t.pts_required||0).toLocaleString()} DA</span></div>
+      <div class="reward-card-desc">${t.benefits
+        ? `<div style="font-size:12px;color:var(--muted);line-height:1.6">${String(t.benefits).split(/\r?\n/).filter(s => s.trim()).map(s => '· ' + escapeHtml(s.trim())).join('<br>')}</div>`
+        : `<div style="font-size:12px;color:var(--muted)">No benefits written yet. Press Edit to add them.</div>`}</div>
       <div class="reward-card-actions">
         <button onclick="editLoyaltyTier(${t.id})" style="border:1.5px solid var(--brown);background:transparent;color:var(--brown);border-radius:6px;padding:6px 12px;font-size:11px;cursor:pointer;font-weight:600">Edit</button>
         <button onclick="deleteLoyaltyTier(${t.id},'${(t.name||'').replace(/'/g,"\\'")}')" style="border:none;background:#FEE2E2;color:var(--error);border-radius:6px;padding:6px 12px;font-size:11px;cursor:pointer;font-weight:600">Del</button>
