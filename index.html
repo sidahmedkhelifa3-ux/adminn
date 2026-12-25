@@ -10506,7 +10506,7 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
 /* Customer card design list */
 .cd-list{display:flex;flex-direction:column;gap:10px}
 .cd-row{display:flex;align-items:center;gap:14px;padding:10px;border:1px solid var(--border,#eadfd2);border-radius:12px}
-.cd-thumb{width:128px;aspect-ratio:16/9;flex-shrink:0;border-radius:8px;background:#f1ebe4 center/cover no-repeat}
+.cd-thumb{width:128px;aspect-ratio:1.586;flex-shrink:0;border-radius:8px;background:#f1ebe4 center/cover no-repeat}
 .cd-empty{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:rgba(255,255,255,.9);background:#b9a999}
 .cd-info{flex:1;min-width:0}
 .cd-info b{display:block;font-size:14px}
@@ -12710,7 +12710,7 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
       <div class="card" id="card-design-card" style="margin-top:24px">
         <div class="card-title" style="margin-bottom:4px"><span class="ct-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 15.5h19M6 12l3-3 3 3 2-2 3 3"/></svg></span>Customer Card Design</div>
         <div style="font-size:13px;color:var(--muted);margin-bottom:16px">The card customers see on the Scan screen, above their QR code.
-          The app writes the customer's name, "member since" date and tier on it. Use a landscape image, 1200 × 675 px (16:9), JPG or PNG.
+          It looks like a bank card: the app writes the customer's name, "member since" date and tier on top of the image. Use 1200 × 756 px (bank-card shape), JPG or PNG. Keep the bottom and the top-right corner simple, that is where the text goes.
           A tier without its own design uses the one for all customers.</div>
         <div id="card-design-list" class="cd-list"></div>
         <input type="file" id="card-design-input" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="onCardDesignPicked(this)">
