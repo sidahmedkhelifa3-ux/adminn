@@ -1,4 +1,4 @@
-﻿// ====================================================================
+// ====================================================================
 //  HEYCAT Service Worker
 //  Strategy:
 //    - App shell (HTML, fonts, CDN scripts) -> Cache-First
@@ -6,7 +6,7 @@
 //    - Google Fonts CSS                       -> Stale-While-Revalidate
 // ====================================================================
 
-const CACHE_NAME    = 'heycat-v30';
+const CACHE_NAME    = 'heycat-v34';
 const RUNTIME_CACHE = 'heycat-runtime-v2';
 
 // Notification icon, embedded so this file has no separate image dependency

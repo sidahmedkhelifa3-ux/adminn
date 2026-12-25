@@ -10503,6 +10503,17 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
   .btn-sm{padding:7px 16px;font-size:12px}
 .btn-ghost{background:transparent;color:var(--brown);border:1.5px solid var(--brown);padding:10px 24px;font-size:13px}
 .btn-ghost:hover{background:rgba(107,63,31,0.06)}
+/* Customer card design list */
+.cd-list{display:flex;flex-direction:column;gap:10px}
+.cd-row{display:flex;align-items:center;gap:14px;padding:10px;border:1px solid var(--border,#eadfd2);border-radius:12px}
+.cd-thumb{width:128px;aspect-ratio:16/9;flex-shrink:0;border-radius:8px;background:#f1ebe4 center/cover no-repeat}
+.cd-empty{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:rgba(255,255,255,.9);background:#b9a999}
+.cd-info{flex:1;min-width:0}
+.cd-info b{display:block;font-size:14px}
+.cd-info span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.cd-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.cd-actions .btn{padding:7px 14px;font-size:12px}
+@media (max-width:560px){.cd-row{flex-wrap:wrap}.cd-thumb{width:100%}.cd-actions{width:100%;justify-content:flex-start}}
 .btn-danger{background:#FDEAEA;color:var(--error);padding:5px 12px;font-size:12px}
 .btn-success{background:var(--success-bg);color:var(--success);padding:5px 12px;font-size:12px}
 
@@ -12695,6 +12706,16 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
         <div id="qr-color-status" style="font-size:12px;color:var(--muted);margin-top:10px"></div>
       </div>
 
+      <!-- ── Customer card design (Scan screen) ── -->
+      <div class="card" id="card-design-card" style="margin-top:24px">
+        <div class="card-title" style="margin-bottom:4px"><span class="ct-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 15.5h19M6 12l3-3 3 3 2-2 3 3"/></svg></span>Customer Card Design</div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:16px">The card customers see on the Scan screen, above their QR code.
+          The app writes the customer's name, "member since" date and tier on it. Use a landscape image, 1200 × 675 px (16:9), JPG or PNG.
+          A tier without its own design uses the one for all customers.</div>
+        <div id="card-design-list" class="cd-list"></div>
+        <input type="file" id="card-design-input" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="onCardDesignPicked(this)">
+      </div>
+
     </div>
 
   </div><!-- /content -->
@@ -12724,7 +12745,7 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
     </div>
     <div class="input-group">
       <label class="input-label">Category</label>
-      <select class="input-field" id="mi-cat">
+      <select class="input-field" id="mi-cat" onfocus="this.dataset.prev=this.value" onchange="onMenuCatChange(this)">
         <option value="hot">Hot Drinks</option>
         <option value="iced">Iced Drinks</option>
         <option value="dessert">Desserts</option>
@@ -12732,6 +12753,7 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
         <option value="brunch">Brunch</option>
         <option value="juice">Juice</option>
         <option value="bubble">Bubble Drinks</option>
+        <option value="__new">+ New category…</option>
       </select>
     </div>
     <div class="input-group"><label class="input-label">Description</label><input class="input-field" id="mi-desc" placeholder="Short description…"></div>
@@ -12961,6 +12983,7 @@ async function loadAllData() {
   loadForceUpdate();
   // Load customer QR code colours
   loadQrColorSettings();
+  loadCardDesignSettings();
   // Load the editable welcome-screen wording
   loadAppTexts();
   // ...and the welcome screen's layout, photo and colours
@@ -14615,6 +14638,112 @@ async function saveQrColors() {
 }
 
 // ════════════════════════════════════════
+// CUSTOMER CARD DESIGN (Scan screen in the app)
+// app_settings "member_card_design" = { all: url, tiers: { <tier name>: url } }
+// ════════════════════════════════════════
+var cardDesign = { all: '', tiers: {} };
+var cardDesignTarget = null;      // '' = all customers, otherwise a tier name
+
+async function loadCardDesignSettings() {
+  try {
+    const { data } = await db.from('app_settings').select('value').eq('key', 'member_card_design').maybeSingle();
+    let d = {};
+    try { d = data && data.value ? JSON.parse(data.value) : {}; } catch (e) { d = {}; }
+    cardDesign = { all: d.all || '', tiers: (d.tiers && typeof d.tiers === 'object') ? d.tiers : {} };
+  } catch (e) { /* keep the empty design */ }
+  renderCardDesignList();
+}
+
+function renderCardDesignList() {
+  const host = document.getElementById('card-design-list');
+  if (!host) return;
+  const tiers = (adminData.tiers || []).slice().sort((a, b) => (a.pts_required || 0) - (b.pts_required || 0));
+  const rows = [{ key: '', label: 'All customers', sub: 'Default design' }]
+    .concat(tiers.map(t => ({ key: t.name, label: t.name, sub: 'From ' + Number(t.pts_required || 0).toLocaleString() + ' DA', color: t.color })));
+  host.innerHTML = rows.map(r => {
+    const url = r.key === '' ? cardDesign.all : cardDesign.tiers[r.key];
+    const k = escHtml(JSON.stringify(r.key));
+    const fallback = r.key !== '' && !url && cardDesign.all;
+    const thumb = url
+      ? `<div class="cd-thumb" style="background-image:url('${escHtml(url)}')"></div>`
+      : `<div class="cd-thumb cd-empty"${r.color ? ` style="background:${escHtml(r.color)}"` : ''}>${fallback ? 'Uses default' : 'No design'}</div>`;
+    return `<div class="cd-row">
+      ${thumb}
+      <div class="cd-info"><b>${escHtml(r.label)}</b><span>${escHtml(r.sub)}</span></div>
+      <div class="cd-actions">
+        <button class="btn btn-ghost btn-sm" onclick='pickCardDesign(${k})'>${url ? 'Change' : 'Upload'}</button>
+        ${url ? `<button class="btn btn-ghost btn-sm" onclick='removeCardDesign(${k})'>Remove</button>` : ''}
+      </div>
+    </div>`;
+  }).join('') || '<div style="color:var(--muted);font-size:13px">No tiers yet.</div>';
+}
+
+function pickCardDesign(key) {
+  cardDesignTarget = key;
+  const inp = document.getElementById('card-design-input');
+  if (inp) { inp.value = ''; inp.click(); }
+}
+
+async function saveCardDesign() {
+  const value = JSON.stringify({ all: cardDesign.all || '', tiers: cardDesign.tiers || {} });
+  const { error } = await db.from('app_settings').upsert([{ key: 'member_card_design', value }], { onConflict: 'key' });
+  if (error) { toast('Could not save the card design: ' + error.message); return false; }
+  return true;
+}
+
+// Deletes a design image that is no longer used by any row. Only files this
+// section uploaded (member-cards/) are touched.
+async function deleteOldCardDesign(url) {
+  if (!url) return;
+  const used = [cardDesign.all].concat(Object.values(cardDesign.tiers || {}));
+  if (used.includes(url)) return;
+  const mark = '/object/public/menu-images/';
+  const i = url.indexOf(mark);
+  if (i === -1) return;
+  const path = decodeURIComponent(url.slice(i + mark.length).split('?')[0]);
+  if (!path.startsWith('member-cards/')) return;
+  try { await db.storage.from('menu-images').remove([path]); } catch (e) { /* not critical */ }
+}
+
+async function onCardDesignPicked(input) {
+  const f = input.files && input.files[0];
+  input.value = '';
+  if (!f || cardDesignTarget === null) return;
+  if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { toast('Use a JPG, PNG or WEBP image'); return; }
+  if (f.size > 5 * 1024 * 1024) { toast('Image too large (max 5 MB)'); return; }
+  toast('Uploading card design…');
+  const ext = f.type === 'image/png' ? 'png' : f.type === 'image/webp' ? 'webp' : 'jpg';
+  const path = `member-cards/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const { error: upErr } = await db.storage.from('menu-images').upload(path, f, { upsert: true, cacheControl: IMMUTABLE_CACHE, contentType: f.type });
+  if (upErr) { toast('Upload failed: ' + upErr.message); return; }
+  const url = db.storage.from('menu-images').getPublicUrl(path).data.publicUrl;
+  const old = cardDesignTarget === '' ? cardDesign.all : cardDesign.tiers[cardDesignTarget];
+  if (cardDesignTarget === '') cardDesign.all = url; else cardDesign.tiers[cardDesignTarget] = url;
+  if (await saveCardDesign()) {
+    toast('Card design saved. Customers see it next time they open Scan.');
+    deleteOldCardDesign(old);
+  } else {
+    // not saved: put the old one back and drop the new upload
+    if (cardDesignTarget === '') cardDesign.all = old || ''; else if (old) cardDesign.tiers[cardDesignTarget] = old; else delete cardDesign.tiers[cardDesignTarget];
+    deleteOldCardDesign(url);
+  }
+  renderCardDesignList();
+}
+
+async function removeCardDesign(key) {
+  if (!confirm('Remove this card design?')) return;
+  const old = key === '' ? cardDesign.all : cardDesign.tiers[key];
+  if (key === '') cardDesign.all = ''; else delete cardDesign.tiers[key];
+  if (await saveCardDesign()) {
+    toast('Card design removed');
+    deleteOldCardDesign(old);
+  } else if (old) {
+    if (key === '') cardDesign.all = old; else cardDesign.tiers[key] = old;
+  }
+  renderCardDesignList();
+}
+
+// ════════════════════════════════════════
 // REALTIME
 // ════════════════════════════════════════
 function subscribeRealtime() {
@@ -15587,6 +15716,7 @@ function renderCustomersTable() {
 function renderMenuTable() {
   const tbody = document.getElementById('menu-tbody');
   if (!tbody) return;
+  syncMenuCatOptions();
   let items = adminData.menuItems;
   const search = document.getElementById('menu-search-input')?.value.toLowerCase();
   const cat    = document.getElementById('menu-cat-filter')?.value;
@@ -15684,6 +15814,35 @@ async function moveMenuItem(id, direction) {
 
 function filterMenuItems(q) { renderMenuTable(); }
 function filterMenuCat(c)   { renderMenuTable(); }
+
+// ── Menu categories ──
+// The built-in ones are in the HTML; any other category is whatever name was
+// typed with "+ New category…", read back from the menu items themselves.
+function addCatOption(sel, value, beforeNew) {
+  if (!sel || !value || [...sel.options].some(o => o.value === value)) return;
+  const o = document.createElement('option');
+  o.value = value; o.textContent = value;
+  const ref = beforeNew ? [...sel.options].find(x => x.value === '__new') : null;
+  sel.insertBefore(o, ref || null);
+}
+function syncMenuCatOptions() {
+  const cats = [...new Set((adminData.menuItems || []).map(i => i.cat).filter(Boolean))];
+  const form = document.getElementById('mi-cat'), filter = document.getElementById('menu-cat-filter');
+  cats.forEach(c => { addCatOption(form, c, true); addCatOption(filter, c, false); });
+}
+function onMenuCatChange(sel) {
+  if (sel.value !== '__new') { sel.dataset.prev = sel.value; return; }
+  const name = (prompt('Name of the new category (for example: Bibliothèque)') || '').trim().replace(/\s+/g, ' ');
+  if (!name) { sel.value = sel.dataset.prev || 'hot'; return; }
+  if (name.length > 30) { toast('Category name too long (max 30 letters)'); sel.value = sel.dataset.prev || 'hot'; return; }
+  // same name typed again in other capitals: reuse the existing one
+  const existing = [...sel.options].find(o => o.value !== '__new' &&
+    (o.value.toLowerCase() === name.toLowerCase() || o.textContent.trim().toLowerCase() === name.toLowerCase()));
+  const value = existing ? existing.value : name;
+  if (!existing) addCatOption(sel, value, true);
+  sel.value = value;
+  sel.dataset.prev = value;
+}
 
 // ════════════════════════════════════════
 // SUPPORT — WHATSAPP HANDOFF
@@ -16606,7 +16765,10 @@ function editMenuItem(id) {
   document.getElementById('mi-name').value  = item.name || '';
   document.getElementById('mi-price').value = item.price || '';
   document.getElementById('mi-pts').value   = item.pts || '';
+  syncMenuCatOptions();
+  addCatOption(document.getElementById('mi-cat'), item.cat, true);
   document.getElementById('mi-cat').value   = item.cat || 'hot';
+  document.getElementById('mi-cat').dataset.prev = item.cat || 'hot';
   document.getElementById('mi-desc').value  = item.description || '';
   document.getElementById('mi-emoji').value = item.emoji || '☕';
   setMenuPhotoPreview(item.image_url || '');
@@ -16664,8 +16826,9 @@ function openAddItemModal() {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
+  syncMenuCatOptions();
   const catEl = document.getElementById('mi-cat');
-  if (catEl) catEl.value = 'hot';
+  if (catEl) { catEl.value = 'hot'; catEl.dataset.prev = 'hot'; }
   setMenuPhotoPreview('');
   const photoInput = document.getElementById('mi-photo-input');
   if (photoInput) photoInput.value = '';
@@ -16828,6 +16991,7 @@ function calculateTier(points) {
 }
 
 function renderTiersTable() {
+  renderCardDesignList();   // the card-design list has one row per tier
   const list = document.getElementById('tiers-list');
   if (!list) return;
   const items = [...adminData.tiers].sort((a,b) => (a.sort_order||0) - (b.sort_order||0) || a.pts_required - b.pts_required);
@@ -17311,8 +17475,15 @@ function customerName(id) {
 // challenge reward handed over on one day, newest first. Today by default;
 // the date box shows any other day.
 // ════════════════════════════════════════
+// Algeria time (GMT+1, no summer time), whatever zone the device clock is in.
+var ALGIERS_OFFSET_MS = 60 * 60 * 1000;
 function dayHistoryDateStr(d) {
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const a = new Date(d.getTime() + ALGIERS_OFFSET_MS);
+  return a.getUTCFullYear() + '-' + String(a.getUTCMonth() + 1).padStart(2, '0') + '-' + String(a.getUTCDate()).padStart(2, '0');
+}
+function algiersTimeStr(d) {
+  const a = new Date(d.getTime() + ALGIERS_OFFSET_MS);
+  return String(a.getUTCHours()).padStart(2, '0') + ':' + String(a.getUTCMinutes()).padStart(2, '0');
 }
 var dayHistoryLoading = false;
 async function loadDayHistory() {
@@ -17324,10 +17495,11 @@ async function loadDayHistory() {
   if (!input.value) input.value = todayStr;
   input.max = todayStr;
   const [y, m, d] = input.value.split('-').map(Number);
-  const from = new Date(y, m - 1, d), to = new Date(y, m - 1, d + 1);   // local day
+  // the day from 00:00 to 24:00 Algeria time
+  const from = new Date(Date.UTC(y, m - 1, d) - ALGIERS_OFFSET_MS), to = new Date(from.getTime() + 86400000);
   const isToday = input.value === todayStr;
   document.getElementById('day-history-title').textContent = isToday ? "Today's History"
-    : 'History · ' + from.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    : 'History · ' + new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
   dayHistoryLoading = true;
   if (!list.children.length) list.innerHTML = '<div style="text-align:center;padding:16px;color:var(--muted);font-size:13px">Loading…</div>';
@@ -17375,7 +17547,7 @@ async function loadDayHistory() {
       const amount = r.kind === 'sale' || r.kind === 'bonus' ? `+${r.pts.toLocaleString()} DA` : 'Given';
       return `<div style="display:flex;align-items:center;gap:12px;padding:10px 2px;border-top:1px solid rgba(0,0,0,0.06)">
           <div style="font-size:12px;font-weight:700;color:var(--muted);width:44px;flex-shrink:0;font-variant-numeric:tabular-nums">
-            ${r.at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</div>
+            ${algiersTimeStr(r.at)}</div>
           <div style="flex:1;min-width:0;text-align:left">
             <div style="font-size:13px;font-weight:700;color:var(--brown);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
               ${escapeHtml(customerName(r.customer) === 'this customer' ? 'Unknown customer' : customerName(r.customer))}</div>
