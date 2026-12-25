@@ -6,7 +6,7 @@
 //    - Google Fonts CSS                       -> Stale-While-Revalidate
 // ====================================================================
 
-const CACHE_NAME    = 'heycat-v34';
+const CACHE_NAME    = 'heycat-v36';
 const RUNTIME_CACHE = 'heycat-runtime-v2';
 
 // Notification icon, embedded so this file has no separate image dependency
