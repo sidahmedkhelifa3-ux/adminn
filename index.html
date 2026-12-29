@@ -10520,6 +10520,11 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
 .bday-row-when{font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--beige);color:var(--brown)}
 .bday-row-when.is-today{background:var(--brown);color:#fff}
 .bday-empty{font-size:13px;color:var(--muted);padding:8px 0}
+.exp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.exp-grid .input-field{margin:6px 0 0}
+.exp-summary{margin-top:14px;font-size:13px;line-height:1.5;background:var(--beige);border-radius:10px;padding:10px 12px;color:var(--brown)}
+.exp-summary:empty{display:none}
+@media (max-width:768px){ .exp-grid{grid-template-columns:1fr} }
 @media (max-width:768px){
   .bday-grid{grid-template-columns:1fr}
   .bday-row{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}
@@ -12099,6 +12104,46 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
         <div id="tiers-list"></div>
       </div>
 
+      <!-- ── Points expiry for inactive customers ──
+           app_settings/points_expiry. Applied once a day by the server
+           (daily-engagement → points_expiry_run). -->
+      <div class="card" id="expiry-card" style="margin-bottom:24px">
+        <div class="card-title" style="margin-bottom:4px">Points expiry</div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:16px">
+          Remove part of a customer's points when they have not opened the app or bought anything for a long time.
+          They get a warning first, and a message when it happens. Counting starts the day you switch it on, and after
+          a reduction they get the full period again. Their free coffee bar is not touched.
+        </div>
+        <label class="bday-switch" style="margin-bottom:10px">
+          <input type="checkbox" id="exp-enabled"> <span>Reduce points of inactive customers</span>
+        </label>
+        <div class="exp-grid">
+          <div>
+            <label class="bday-lbl" for="exp-days">Inactive for (days)</label>
+            <input class="input-field" type="number" id="exp-days" min="7" max="1000" step="1" placeholder="90">
+          </div>
+          <div>
+            <label class="bday-lbl" for="exp-value">Remove</label>
+            <div style="display:flex;gap:8px">
+              <input class="input-field" type="number" id="exp-value" min="1" step="1" placeholder="20" style="flex:1;min-width:0">
+              <select class="input-field" id="exp-mode" style="width:auto;flex:0 0 auto">
+                <option value="percent">% of points</option>
+                <option value="amount">DA of points</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="bday-lbl" for="exp-warn">Warn them before (days)</label>
+            <input class="input-field" type="number" id="exp-warn" min="0" max="30" step="1" placeholder="7">
+          </div>
+        </div>
+        <div id="exp-summary" class="exp-summary"></div>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px">
+          <button class="btn btn-primary" onclick="savePointsExpiry()">Save</button>
+          <span id="exp-preview" style="font-size:12px;color:var(--muted)"></span>
+        </div>
+      </div>
+
       <!-- ── Challenges ── -->
       <div class="card" style="margin-bottom:24px">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px">
@@ -13109,6 +13154,7 @@ async function loadAllData() {
   loadQrColorSettings();
   loadCardDesignSettings();
   loadBirthdayMessage();
+  loadPointsExpiry();
   // Load the editable welcome-screen wording
   loadAppTexts();
   // ...and the welcome screen's layout, photo and colours
@@ -17664,6 +17710,92 @@ function filterCustomers(q) {
 }
 
 // ════════════════════════════════════════
+// POINTS EXPIRY (inactive customers)
+// Settings only; the server applies them once a day (points_expiry_run).
+// ════════════════════════════════════════
+const POINTS_EXPIRED_LABEL = 'Points expired';   // keep in step with points_expiry_run
+const EXPIRY_DEFAULT = { enabled: false, days: 90, mode: 'percent', value: 20, warn_days: 7, started_at: null };
+let pointsExpiry = { ...EXPIRY_DEFAULT };
+
+function expiryFromForm() {
+  const num = (id, d) => { const v = parseInt(document.getElementById(id).value, 10); return Number.isFinite(v) ? v : d; };
+  return {
+    enabled: document.getElementById('exp-enabled').checked,
+    days: num('exp-days', 90),
+    mode: document.getElementById('exp-mode').value === 'amount' ? 'amount' : 'percent',
+    value: num('exp-value', 0),
+    warn_days: num('exp-warn', 0),
+  };
+}
+
+function renderExpirySummary() {
+  const box = document.getElementById('exp-summary');
+  if (!box) return;
+  const s = expiryFromForm();
+  if (!s.enabled) { box.textContent = 'Off: nobody loses points.'; return; }
+  const what = s.mode === 'amount' ? `${s.value.toLocaleString()} DA of points` : `${s.value}% of their points`;
+  box.textContent = `A customer who does not open the app or buy anything for ${s.days} days loses ${what}` +
+    (s.warn_days > 0 ? `, with a warning ${s.warn_days} day${s.warn_days === 1 ? '' : 's'} before.` : '.') +
+    ' Their level may go down with it.';
+}
+
+async function loadPointsExpiry() {
+  try {
+    const { data } = await db.from('app_settings').select('value').eq('key', 'points_expiry').maybeSingle();
+    if (data && data.value) pointsExpiry = { ...EXPIRY_DEFAULT, ...JSON.parse(data.value) };
+  } catch (e) {
+    console.warn('[HEYCAT ADMIN] could not read points_expiry:', e);
+  }
+  const el = id => document.getElementById(id);
+  if (!el('exp-enabled')) return;
+  el('exp-enabled').checked = !!pointsExpiry.enabled;
+  el('exp-days').value  = pointsExpiry.days;
+  el('exp-mode').value  = pointsExpiry.mode;
+  el('exp-value').value = pointsExpiry.value;
+  el('exp-warn').value  = pointsExpiry.warn_days;
+  ['exp-enabled', 'exp-days', 'exp-mode', 'exp-value', 'exp-warn'].forEach(id => {
+    if (!el(id)._wired) { el(id)._wired = true; el(id).addEventListener('input', renderExpirySummary); el(id).addEventListener('change', renderExpirySummary); }
+  });
+  renderExpirySummary();
+  previewPointsExpiry();
+}
+
+async function savePointsExpiry() {
+  const s = expiryFromForm();
+  if (s.enabled) {
+    if (s.days < 7) { toast('Choose at least 7 days'); return; }
+    if (s.value <= 0) { toast('Choose how much to remove'); return; }
+    if (s.mode === 'percent' && s.value > 100) { toast('The percentage can be at most 100'); return; }
+    if (s.warn_days < 0 || s.warn_days >= s.days) { toast('The warning must come before the end of the period'); return; }
+  }
+  // Counting starts when it is switched on, so nobody loses points the same day.
+  s.started_at = s.enabled
+    ? (pointsExpiry.enabled && pointsExpiry.started_at ? pointsExpiry.started_at : new Date().toISOString())
+    : null;
+  const { error } = await db.from('app_settings')
+    .upsert({ key: 'points_expiry', value: JSON.stringify(s) }, { onConflict: 'key' });
+  if (error) { toast('❌ ' + error.message); return; }
+  pointsExpiry = s;
+  toast(s.enabled ? '✅ Points expiry saved and switched on' : '✅ Points expiry switched off');
+  renderExpirySummary();
+  previewPointsExpiry();
+}
+
+// What the next daily run would do, without changing anything.
+async function previewPointsExpiry() {
+  const out = document.getElementById('exp-preview');
+  if (!out) return;
+  if (!pointsExpiry.enabled) { out.textContent = ''; return; }
+  const { data, error } = await db.rpc('points_expiry_run', { p_dry: true });
+  if (error) { out.textContent = ''; return; }
+  const lose = (data || []).filter(r => r.o_action === 'expire').length;
+  const warn = (data || []).filter(r => r.o_action === 'warn').length;
+  const since = pointsExpiry.started_at ? new Date(pointsExpiry.started_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  out.textContent = `Next run: ${lose} customer${lose === 1 ? '' : 's'} would lose points, ${warn} would be warned.` +
+    (since ? ` Counting since ${since}.` : '');
+}
+
+// ════════════════════════════════════════
 // BIRTHDAYS
 // Customers enter their date of birth in the app (once). The shop can correct
 // it here. The server (daily-engagement) sends the birthday message.
@@ -17825,7 +17957,9 @@ async function loadDayHistory() {
         .gte('given_at', from.toISOString()).lt('given_at', to.toISOString()).limit(500),
     ]);
     if (hRes.error) throw hRes.error;
-    const rows = (hRes.data || []).map(h => ({
+    // Points removed for inactivity are done by the server, not at the counter,
+    // so they stay out of the day's history (and out of "Free coffees").
+    const rows = (hRes.data || []).filter(h => h.description !== POINTS_EXPIRED_LABEL).map(h => ({
       at: new Date(h.created_at), customer: h.customer_id, kind: h.type === 'redeem' ? 'free' : (/bonus/i.test(h.description || '') ? 'bonus' : 'sale'),
       text: h.description || '', pts: h.pts || 0,
     }));
