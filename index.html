@@ -10504,6 +10504,28 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
 .btn-ghost{background:transparent;color:var(--brown);border:1.5px solid var(--brown);padding:10px 24px;font-size:13px}
 .btn-ghost:hover{background:rgba(107,63,31,0.06)}
 /* Customer card design list */
+/* Birthdays (Customers panel) */
+.cust-bday{border:1px solid var(--border);border-radius:8px;padding:5px 8px;font:inherit;font-size:12px;
+  color:var(--text);background:transparent;min-width:0;max-width:150px}
+.cust-bday:not([value=""]){font-weight:600}
+.bday-grid{display:grid;grid-template-columns:1fr 220px;gap:14px;align-items:end;margin-bottom:14px}
+.bday-switch{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;cursor:pointer;min-height:46px}
+.bday-switch input{width:18px;height:18px;accent-color:var(--brown)}
+.bday-lbl{display:block;font-size:12px;font-weight:700;color:var(--muted)}
+.bday-upcoming-head{margin:22px 0 8px;font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.4px;text-transform:uppercase}
+.bday-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;
+  padding:10px 0;border-top:1px solid var(--border);font-size:13px}
+.bday-row-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bday-row-date{color:var(--muted)}
+.bday-row-when{font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--beige);color:var(--brown)}
+.bday-row-when.is-today{background:var(--brown);color:#fff}
+.bday-empty{font-size:13px;color:var(--muted);padding:8px 0}
+@media (max-width:768px){
+  .bday-grid{grid-template-columns:1fr}
+  .bday-row{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}
+  .bday-row-date{grid-column:1;grid-row:2;font-size:12px}
+  .bday-row-when{grid-column:2;grid-row:1 / span 2}
+}
 .cd-list{display:flex;flex-direction:column;gap:10px}
 .cd-row{display:flex;align-items:center;gap:14px;padding:10px;border:1px solid var(--border,#eadfd2);border-radius:12px}
 .cd-thumb{width:128px;aspect-ratio:1.586;flex-shrink:0;border-radius:8px;background:#f1ebe4 center/cover no-repeat}
@@ -12449,6 +12471,7 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
               <th>Orders</th>
               <th>DA Spent</th>
               <th>Tier</th>
+              <th>Birthday</th>
               <th>Actions</th>
             </tr>
           </thead>
@@ -12463,6 +12486,46 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
             <button class="btn btn-ghost btn-sm" id="customers-next" onclick="customersPage(1)">Next →</button>
           </div>
         </div>
+      </div>
+
+      <!-- ── Birthday message ──
+           One message, sent by the server each day to the customers whose
+           birthday is N days away: a notification on the phone and an entry in
+           the app's notification list. Stored in app_settings/birthday_message. -->
+      <div class="card" id="bday-card" style="margin-top:24px;max-width:900px">
+        <div class="card-title" style="margin-bottom:4px">Birthday message</div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:16px">
+          Customers see this in the app (and as a phone notification) before their birthday.
+          Write <strong>{name}</strong> and it becomes the customer's first name.
+          <span id="bday-filled-count"></span>
+        </div>
+        <div class="bday-grid">
+          <label class="bday-switch">
+            <input type="checkbox" id="bday-enabled"> <span>Send birthday messages</span>
+          </label>
+          <div>
+            <label class="bday-lbl" for="bday-days">When</label>
+            <select class="input-field" id="bday-days">
+              <option value="0">On the birthday</option>
+              <option value="1">1 day before</option>
+              <option value="2">2 days before</option>
+              <option value="3">3 days before</option>
+              <option value="5">5 days before</option>
+              <option value="7">7 days before</option>
+            </select>
+          </div>
+        </div>
+        <label class="bday-lbl" for="bday-title-in">Title</label>
+        <input class="input-field" id="bday-title-in" maxlength="80" style="margin:6px 0 14px">
+        <label class="bday-lbl" for="bday-body-in">Message</label>
+        <textarea class="input-field" id="bday-body-in" maxlength="300" rows="3" style="margin:6px 0 14px;resize:vertical"></textarea>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="saveBirthdayMessage()">Save</button>
+          <span style="font-size:12px;color:var(--muted)">Sent at the same hour as the daily message.</span>
+        </div>
+
+        <div class="bday-upcoming-head">Coming up (next 30 days)</div>
+        <div id="bday-upcoming"></div>
       </div>
     </div>
 
@@ -12771,8 +12834,8 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
       <div class="card" id="card-design-card" style="margin-top:24px">
         <div class="card-title" style="margin-bottom:4px"><span class="ct-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 15.5h19M6 12l3-3 3 3 2-2 3 3"/></svg></span>Customer Card Design</div>
         <div style="font-size:13px;color:var(--muted);margin-bottom:16px">The card customers see on the Scan screen, above their QR code.
-          It looks like a bank card: the app writes the customer's name, "member since" date and tier on top of the image. Use 1200 × 756 px (bank-card shape), JPG or PNG. Keep the bottom and the top-right corner simple, that is where the text goes.
-          A tier without its own design uses the one for all customers.</div>
+          It looks like a bank card: the app writes the customer's name and "member since" date along the bottom of the image. Use 1200 × 756 px (bank-card shape), JPG or PNG. Keep the bottom simple, that is where the text goes.
+          Upload one design for each level.</div>
         <div id="card-design-list" class="cd-list"></div>
         <input type="file" id="card-design-input" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="onCardDesignPicked(this)">
       </div>
@@ -13045,6 +13108,7 @@ async function loadAllData() {
   // Load customer QR code colours
   loadQrColorSettings();
   loadCardDesignSettings();
+  loadBirthdayMessage();
   // Load the editable welcome-screen wording
   loadAppTexts();
   // ...and the welcome screen's layout, photo and colours
@@ -14719,7 +14783,10 @@ function renderCardDesignList() {
   const host = document.getElementById('card-design-list');
   if (!host) return;
   const tiers = (adminData.tiers || []).slice().sort((a, b) => (a.pts_required || 0) - (b.pts_required || 0));
-  const rows = [{ key: '', label: 'All customers', sub: 'Default design' }]
+  // One row per level. The first level (Bronze, from 0 DA) is the one every
+  // customer starts on, so there is no separate "All customers" design any
+  // more; an old one saved under `all` still shows, so it can be removed.
+  const rows = (cardDesign.all ? [{ key: '', label: 'Old default design', sub: 'Used by levels without their own design' }] : [])
     .concat(tiers.map(t => ({ key: t.name, label: t.name, sub: 'From ' + Number(t.pts_required || 0).toLocaleString() + ' DA', color: t.color })));
   host.innerHTML = rows.map(r => {
     const url = r.key === '' ? cardDesign.all : cardDesign.tiers[r.key];
@@ -15769,6 +15836,7 @@ async function deleteTreat(id) {
 // ════════════════════════════════════════
 function renderCustomersTable() {
   filterCustomers(document.querySelector('#panel-customers .search-wrap input')?.value || '');
+  renderBirthdayUpcoming();
 }
 
 // ════════════════════════════════════════
@@ -16170,6 +16238,8 @@ function renderCatsPanel() {
     (Array.isArray(c.facts) ? c.facts : []).some(f => ((f && f.value) || '').toLowerCase().includes(q)) ||
     (c.traits || []).some(tr => tr.toLowerCase().includes(q)));
 
+  catVisibleIds = cats.map(c => c.id);
+
   if (!cats.length) {
     const blank = !adminData.cats.length;
     list.innerHTML = `<div style="text-align:center;padding:60px 20px;color:var(--muted)">
@@ -16210,7 +16280,7 @@ function renderCatsPanel() {
         <div style="margin-top:9px;display:flex;gap:6px;flex-wrap:wrap">
           <span style="font-size:10px;font-weight:700;background:var(--beige);color:var(--brown);padding:2px 8px;border-radius:10px">Order: ${c.sort_order ?? 0}</span>
           ${(c.traits || []).map(tr => `<span style="font-size:10px;font-weight:700;background:#EEF6EE;color:#2F6B37;padding:2px 8px;border-radius:10px">${escHtml(tr)}</span>`).join('')}
-          ${catFactCount(c) ? `<span style="font-size:10px;font-weight:700;background:#F3E8FF;color:#6B21A8;padding:2px 8px;border-radius:10px">${catFactCount(c)} facts</span>` : ''}
+          ${catFactCount(c) ? `<span style="font-size:10px;font-weight:700;background:#F3E8FF;color:#6B21A8;padding:2px 8px;border-radius:10px">${catFactCount(c)} ${catFactCount(c) === 1 ? 'fact' : 'facts'}</span>` : ''}
           ${c.photo ? '' : '<span style="font-size:10px;font-weight:700;background:#FFF8E1;color:#C8960C;padding:2px 8px;border-radius:10px">no photo</span>'}
           ${c.cover ? '<span style="font-size:10px;font-weight:700;background:#E0F2F1;color:#00695C;padding:2px 8px;border-radius:10px">🖼️ cover</span>' : ''}
           ${c.video ? '<span style="font-size:10px;font-weight:700;background:#EDE9FE;color:#5B21B6;padding:2px 8px;border-radius:10px">🎬 live clip</span>' : ''}
@@ -16220,10 +16290,17 @@ function renderCatsPanel() {
   }).join('');
 }
 
+let catVisibleIds = [];   // the cats on screen right now, after search + trait filter
+
 async function moveCat(idx, dir) {
-  const to = idx + dir;
-  if (to < 0 || to >= adminData.cats.length) return;
   const arr = adminData.cats;
+  if (!arr[idx]) return;
+  // move past the next cat that is actually on screen, so ↑ ↓ still work
+  // while a trait filter or a search hides some of the cats
+  const pos = catVisibleIds.indexOf(arr[idx].id);
+  const neighbourId = pos === -1 ? null : catVisibleIds[pos + dir];
+  const to = neighbourId == null ? idx + dir : arr.findIndex(c => c.id === neighbourId);
+  if (to < 0 || to >= arr.length) return;
   [arr[idx], arr[to]] = [arr[to], arr[idx]];
   // renumber so the order survives a reload
   arr.forEach((c, i) => { c.sort_order = i; });
@@ -17080,6 +17157,42 @@ function calculateTier(points) {
   return points >= 20000 ? 'Platinum' : points >= 10000 ? 'Gold' : 'Bronze';
 }
 
+// Position of a tier from the bottom (0 = first tier), so a move up can be told
+// apart from a move down (a corrected mistake) or no change at all.
+function tierRank(name) {
+  const list = (adminData.tiers && adminData.tiers.length)
+    ? [...adminData.tiers].sort((a, b) => (a.pts_required || 0) - (b.pts_required || 0)).map(t => t.name)
+    : ['Bronze', 'Gold', 'Platinum'];
+  return list.indexOf(name);
+}
+
+// When a purchase lifts a customer into a higher tier, congratulate them:
+// a message in the app's bell list and a push notification on their phone.
+// Called after the points are saved; a failure here never undoes the points.
+async function notifyTierUp(customerId, oldPts, newPts) {
+  const before = calculateTier(oldPts || 0);
+  const after  = calculateTier(newPts || 0);
+  if (before === after || tierRank(after) <= tierRank(before)) return;
+  const tier  = (adminData.tiers || []).find(t => t.name === after);
+  const title = 'Congratulations!';
+  const body  = `You are now a ${after} member at HEYCAT.` +
+    (tier && (tier.benefits || '').trim()
+      ? ' Your new benefits are waiting for you in the app.'
+      : ' Thank you for being part of the family.');
+  try {
+    await db.from('notifications').insert({ customer_id: customerId, icon: '🏆', title, body });
+    const { data: { session } } = await db.auth.getSession();
+    await fetch(`${SUPABASE_URL}/functions/v1/send-push`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token || SUPABASE_KEY}` },
+      body: JSON.stringify({ title, body, icon: '🏆', customer_id: customerId }),
+    });
+    toast(`${customerName(customerId)} reached ${after} — they've been congratulated`);
+  } catch (e) {
+    console.warn('[HEYCAT] Could not send the tier message:', e);
+  }
+}
+
 function renderTiersTable() {
   renderCardDesignList();   // the card-design list has one row per tier
   const list = document.getElementById('tiers-list');
@@ -17500,7 +17613,7 @@ function filterCustomers(q) {
 
   const pager = document.getElementById('customers-pager');
   if (!customers.length) {
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--muted)">No customers found</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--muted)">No customers found</td></tr>';
     if (pager) pager.style.display = 'none';
     return;
   }
@@ -17536,6 +17649,8 @@ function filterCustomers(q) {
       <td style="text-align:center;font-weight:600">${c.orders_count||0}</td>
       <td style="font-weight:700;color:var(--brown)">${(c.points||0).toLocaleString()} DA</td>
       <td><span class="status-badge status-${c.tier||'Bronze'}">${c.tier||'Bronze'}</span></td>
+      <td><input type="date" class="cust-bday" value="${escAttr(c.date_of_birth || '')}" max="${algiersTodayISO()}"
+        title="Date of birth" onchange="setCustomerBirthday('${c.id}', this)"></td>
       <td>
         <div style="display:flex;gap:6px">
           <button onclick="addBonusPoints('${c.id}')" style="border:1.5px solid var(--brown);background:transparent;color:var(--brown);border-radius:6px;padding:5px 10px;font-size:11px;cursor:pointer;font-weight:600">+ Amount</button>
@@ -17546,6 +17661,114 @@ function filterCustomers(q) {
         </div>
       </td>
     </tr>`).join('');
+}
+
+// ════════════════════════════════════════
+// BIRTHDAYS
+// Customers enter their date of birth in the app (once). The shop can correct
+// it here. The server (daily-engagement) sends the birthday message.
+// ════════════════════════════════════════
+const BDAY_DEFAULT = {
+  enabled: false,
+  days_before: 1,
+  title: 'Happy birthday, {name}!',
+  body: 'Your birthday is coming up. Come celebrate with us at HEYCAT, we have a little surprise for you.',
+};
+let birthdayMessage = { ...BDAY_DEFAULT };
+
+function algiersTodayISO() {
+  const off = typeof ALGIERS_OFFSET_MS === 'number' ? ALGIERS_OFFSET_MS : 3600000;
+  return new Date(Date.now() + off).toISOString().slice(0, 10);
+}
+
+async function setCustomerBirthday(id, input) {
+  const c = adminData.customers.find(x => x.id === id);
+  if (!c) return;
+  const v = input.value || null;
+  if (v && (v > algiersTodayISO() || v < '1900-01-01')) {
+    toast('Please check the date');
+    input.value = c.date_of_birth || '';
+    return;
+  }
+  const { error } = await db.from('profiles').update({ date_of_birth: v }).eq('id', id);
+  if (error) {
+    toast('❌ ' + error.message);
+    input.value = c.date_of_birth || '';
+    return;
+  }
+  c.date_of_birth = v;
+  toast(v ? `Birthday saved for ${c.name || 'customer'}` : `Birthday removed for ${c.name || 'customer'}`);
+  renderBirthdayUpcoming();
+}
+
+async function loadBirthdayMessage() {
+  try {
+    const { data } = await db.from('app_settings').select('value').eq('key', 'birthday_message').maybeSingle();
+    if (data && data.value) birthdayMessage = { ...BDAY_DEFAULT, ...JSON.parse(data.value) };
+  } catch (e) {
+    console.warn('[HEYCAT ADMIN] could not read birthday_message:', e);
+  }
+  const set = (id, prop, v) => { const el = document.getElementById(id); if (el) el[prop] = v; };
+  set('bday-enabled', 'checked', !!birthdayMessage.enabled);
+  set('bday-days', 'value', String(birthdayMessage.days_before ?? 1));
+  set('bday-title-in', 'value', birthdayMessage.title || '');
+  set('bday-body-in', 'value', birthdayMessage.body || '');
+  renderBirthdayUpcoming();
+}
+
+async function saveBirthdayMessage() {
+  const title = document.getElementById('bday-title-in').value.trim();
+  const body  = document.getElementById('bday-body-in').value.trim();
+  if (!title || !body) { toast('Write a title and a message first'); return; }
+  const next = {
+    enabled: document.getElementById('bday-enabled').checked,
+    days_before: parseInt(document.getElementById('bday-days').value, 10) || 0,
+    title, body,
+  };
+  const { error } = await db.from('app_settings')
+    .upsert({ key: 'birthday_message', value: JSON.stringify(next) }, { onConflict: 'key' });
+  if (error) { toast('❌ ' + error.message); return; }
+  birthdayMessage = next;
+  toast(next.enabled ? '✅ Birthday message saved and switched on' : '✅ Saved (birthday messages are off)');
+}
+
+// Days from today (Algiers) to the next birthday, and the age it brings.
+// A 29 February birthday falls on 28 February in other years.
+function nextBirthday(dob, todayISO) {
+  const [ty, tm, td] = todayISO.split('-').map(Number);
+  const [by, bm, bd] = dob.split('-').map(Number);
+  const today = Date.UTC(ty, tm - 1, td);
+  const onYear = y => {
+    const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    return Date.UTC(y, bm - 1, (bm === 2 && bd === 29 && !leap) ? 28 : bd);
+  };
+  let year = ty, when = onYear(ty);
+  if (when < today) { year = ty + 1; when = onYear(year); }
+  return { days: Math.round((when - today) / 86400000), age: year - by, when };
+}
+
+function renderBirthdayUpcoming() {
+  const box = document.getElementById('bday-upcoming');
+  if (!box) return;
+  const today = algiersTodayISO();
+  const withDob = adminData.customers.filter(c => c.date_of_birth);
+  const count = document.getElementById('bday-filled-count');
+  if (count) count.textContent = ` ${withDob.length.toLocaleString()} of ${adminData.customers.length.toLocaleString()} customers have entered their birthday.`;
+  const soon = withDob
+    .map(c => ({ c, ...nextBirthday(c.date_of_birth, today) }))
+    .filter(x => x.days <= 30)
+    .sort((a, b) => a.days - b.days);
+  if (!soon.length) {
+    box.innerHTML = '<div class="bday-empty">No birthdays in the next 30 days.</div>';
+    return;
+  }
+  const fmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  box.innerHTML = soon.map(x => `
+    <div class="bday-row">
+      <div class="bday-row-name">${escapeHtml(x.c.name || 'Unknown')}</div>
+      <div class="bday-row-date">${fmt.format(new Date(x.when))} · turns ${x.age}</div>
+      <div class="bday-row-when${x.days === 0 ? ' is-today' : ''}">${x.days === 0 ? 'Today' : x.days === 1 ? 'Tomorrow' : 'In ' + x.days + ' days'}</div>
+    </div>`).join('');
 }
 
 /* The name is looked up here rather than passed in from the markup.
@@ -18263,6 +18486,7 @@ async function confirmScanPoints() {
       // Don't let a failed notification undo an already-successful points award
       console.warn('[HEYCAT] Could not notify customer:', e);
     }
+    notifyTierUp(customerId, newPts - pts, newPts);
 
     scanFeedback(true);   // celebratory buzz + beep on a completed transaction
     const scanResult = document.getElementById('scan-result');
@@ -18410,6 +18634,7 @@ async function addBonusPoints(customerId, ptsOverride) {
   const qp = document.getElementById('quick-pts');
   if (qp) qp.value = '';
   toast(`✅ Added ${pts.toLocaleString()} DA to ${name}`);
+  notifyTierUp(customerId, newPts - pts, newPts);
   recordLastAward(historyRow && historyRow.id, customerId, name, pts, 'Admin bonus');
 }
 
@@ -18854,6 +19079,7 @@ async function completeCounterOrder() {
     renderCustomersTable();
 
     toast(`✅ ${total.toLocaleString()} DA added to ${c.name}`);
+    notifyTierUp(c.id, newPts - pts, newPts);
     resetCounterOrder();
 
   } catch (err) {
