@@ -12955,7 +12955,14 @@ html,body{height:100%;font-family:'Inter',sans-serif;color:var(--text);backgroun
     <div class="input-group"><label class="input-label">Tier Name</label><input class="input-field" id="tr-name" placeholder="e.g. Gold"></div>
     <div class="input-group"><label class="input-label">DA Required (spending threshold)</label><input class="input-field" type="number" id="tr-pts" placeholder="e.g. 10000"></div>
     <div class="input-group"><label class="input-label">Benefits — one per line (shown on the customer's member card)</label>
-      <textarea class="input-field" id="tr-benefits" rows="4" style="resize:vertical;font-family:inherit" placeholder="10% off every pastry&#10;Free size upgrade&#10;Birthday cake"></textarea></div>
+      <textarea class="input-field" id="tr-benefits" rows="4" style="resize:vertical;font-family:inherit" placeholder="10% off every pastry&#10;Free size upgrade&#10;Birthday cake"></textarea>
+      <div style="font-size:11px;color:var(--muted);line-height:1.55;margin-top:6px">
+        The scanner acts on these lines by itself:
+        <b>"Double loyalty points"</b> (or triple, 3x) counts purchases 2x, free coffee bar included ·
+        <b>"15% off ..."</b> shows old and new prices on the app menu and is taken off at the scanner ·
+        <b>"One complimentary keychain per month"</b>, <b>"1 guest pass"</b> become gifts with a Give button (per month, week, year, or once) ·
+        lines with <b>birthday</b> become a gift in the week around the birthday.
+        Other lines are shown to staff as perks.</div></div>
     <div class="input-group"><label class="input-label">Card colour</label>
       <input type="color" id="tr-color" value="#8E949B" style="width:64px;height:38px;border:none;background:none;cursor:pointer"></div>
     <div class="modal-footer">
@@ -17471,6 +17478,229 @@ async function deleteChallenge(id) {
   toast('🗑 Challenge deleted');
 }
 
+// ════════════════════════════════════════
+// TIER BENEFITS THE APP ACTS ON
+// Each line written under a tier (Rewards → Edit) is read with these rules —
+// the customer app uses the same ones on its Membership page:
+//   "Double loyalty points"            -> purchases count 2x (also triple, 3x ...)
+//   "15% off selected menu items"      -> an "Apply" button at the scanner
+//   "One complimentary keychain per month", "1 exclusive guest pass"
+//                                      -> a gift with a Give button, counted per
+//                                         month / week / year, or once if no period
+//   "Complimentary birthday dessert"   -> a gift in the week around the birthday
+//   anything else                      -> a perk listed for staff
+// Gifts handed over are rows in benefit_claims (benefit = the line, period below).
+// ════════════════════════════════════════
+function parseTierBenefits(text) {
+  const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+  const out = { mult: 1, discount: 0, items: [] };
+  String(text || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean).forEach(line => {
+    const l = line.toLowerCase();
+    const it = { line, kind: 'perk' };
+    let m;
+    if (/\bpoints?\b/.test(l) && (m = l.match(/\b(double|twice|triple|quadruple|[2-9]\s*x|x\s*[2-9])\b/))) {
+      const w = m[1].replace(/\s/g, '');
+      it.kind = 'mult';
+      it.mult = /double|twice/.test(w) ? 2 : /triple/.test(w) ? 3 : /quadruple/.test(w) ? 4 : parseInt(w.replace('x', ''), 10);
+      out.mult = Math.max(out.mult, it.mult);
+    } else if ((m = l.match(/(\d{1,2})\s*%/)) && /\b(off|discount|reduction|less)\b/.test(l)) {
+      it.kind = 'discount'; it.pct = parseInt(m[1], 10);
+      out.discount = Math.max(out.discount, it.pct);
+    } else if (/birth/.test(l) && !/reserv|table|book|access/.test(l)) {
+      it.kind = 'birthday'; it.qty = 1;
+    } else {
+      const lead = l.match(/^(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(%|min|minute|hour|h\b|day|da\b|dzd))/);
+      if (lead || /\b(complimentary|free|gift|guest pass|voucher)\b/.test(l)) {
+        it.kind = 'gift';
+        it.qty = lead ? (NUM[lead[1]] || parseInt(lead[1], 10) || 1) : 1;
+        it.period = /\b(per|each|every|a|\/)\s*month\b|monthly/.test(l) ? 'month'
+          : /\b(per|each|every|a|\/)\s*week\b|weekly/.test(l) ? 'week'
+          : /\b(per|each|every|a|\/)\s*year\b|yearly|annual/.test(l) ? 'year' : 'once';
+      }
+    }
+    out.items.push(it);
+  });
+  return out;
+}
+
+// Algiers calendar (UTC+1) — which allowance a gift given now uses
+function benefitPeriodKey(period, when) {
+  const a = new Date((when ? new Date(when) : new Date()).getTime() + 3600e3);
+  const y = a.getUTCFullYear();
+  if (period === 'month') return y + '-' + String(a.getUTCMonth() + 1).padStart(2, '0');
+  if (period === 'year') return String(y);
+  if (period === 'week') {
+    const t = new Date(Date.UTC(y, a.getUTCMonth(), a.getUTCDate()));
+    t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+    const wy = t.getUTCFullYear();
+    return wy + '-W' + String(Math.ceil(((t - Date.UTC(wy, 0, 1)) / 864e5 + 1) / 7)).padStart(2, '0');
+  }
+  return 'once';
+}
+
+// Birthday gifts can be given from 7 days before to 7 days after the birthday.
+function birthdayWindow(dob) {
+  if (!dob) return null;
+  const p = String(dob).split('-').map(Number);
+  if (p.length < 3 || !p[1] || !p[2]) return null;
+  const a = new Date(Date.now() + 3600e3);
+  const today = Date.UTC(a.getUTCFullYear(), a.getUTCMonth(), a.getUTCDate());
+  let next = null;
+  for (const y of [a.getUTCFullYear() - 1, a.getUTCFullYear(), a.getUTCFullYear() + 1]) {
+    const b = Date.UTC(y, p[1] - 1, p[2]);
+    if (Math.abs(today - b) <= 7 * 864e5) return { open: true, period: 'bday-' + y, date: new Date(b) };
+    if (b > today && !next) next = b;
+  }
+  return { open: false, period: null, date: next ? new Date(next) : null };
+}
+
+// How many of a gift are still left now. claims: [{benefit, period}]
+function benefitLeft(it, claims, dob) {
+  if (it.kind === 'birthday') {
+    const w = birthdayWindow(dob);
+    if (!w || !w.open) return { left: 0, period: null, w };
+    const used = claims.filter(k => k.benefit === it.line && k.period === w.period).length;
+    return { left: Math.max(0, 1 - used), period: w.period, w };
+  }
+  const period = benefitPeriodKey(it.period);
+  const used = claims.filter(k => k.benefit === it.line && k.period === period).length;
+  return { left: Math.max(0, it.qty - used), period, used };
+}
+
+function tierRowFor(c) {
+  const name = calculateTier((c && c.points) || 0);
+  return (adminData.tiers || []).find(t => t.name === name) || { name, benefits: '' };
+}
+
+// The scanned customer's tier benefits: double points and % off change the
+// amount below; gifts get a Give button; other perks are listed for staff.
+let scanBen = { customerId: null, tier: '', mult: 1, discount: 0, discountOn: false, items: [] };
+
+function resetScanBenefits(c) {
+  const t = tierRowFor(c);
+  const p = parseTierBenefits(t.benefits);
+  // The % off is on by itself — the customer sees these prices on the app's menu.
+  scanBen = { customerId: c.id, tier: t.name, color: t.color, mult: p.mult, discount: p.discount, discountOn: p.discount > 0, items: p.items };
+}
+
+async function loadScanBenefits(c) {
+  const box = document.getElementById('scan-benefits');
+  if (!box || scanBen.customerId !== c.id) return;
+  if (!scanBen.items.length) { box.innerHTML = ''; return; }
+  let claims = [];
+  if (scanBen.items.some(it => it.kind === 'gift' || it.kind === 'birthday')) {
+    const { data, error } = await db.from('benefit_claims').select('benefit, period').eq('customer_id', c.id).limit(1000);
+    if (error) console.warn('[HEYCAT] benefit claims:', error);
+    claims = data || [];
+  }
+  if (scanBen.customerId !== c.id) return;          // another customer was scanned meanwhile
+  renderScanBenefits(c, claims);
+}
+
+function renderScanBenefits(c, claims) {
+  const box = document.getElementById('scan-benefits');
+  if (!box) return;
+  const color = /^#[0-9a-f]{6}$/i.test(scanBen.color || '') ? scanBen.color
+    : (TIER_DEFAULT_COLORS[String(scanBen.tier || '').toLowerCase()] || '#6B3F1F');
+  const row = (title, sub, right) => `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(0,0,0,0.06)">
+      <div style="flex:1;min-width:0;text-align:left">
+        <div style="font-size:13px;font-weight:700;color:var(--brown)">${escapeHtml(title)}</div>
+        ${sub ? `<div style="font-size:11px;color:var(--muted)">${sub}</div>` : ''}
+      </div>${right || ''}</div>`;
+  const tag = (txt, on) => `<span style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;white-space:nowrap;${on ? 'background:#E8F5EC;color:#22703F' : 'background:rgba(0,0,0,0.06);color:var(--muted)'}">${txt}</span>`;
+  const btn = (txt, onclick, gold) => `<button class="btn ${gold ? 'btn-gold' : 'btn-ghost'}" style="padding:7px 12px;font-size:12px;white-space:nowrap" onclick="${onclick}">${txt}</button>`;
+  const perWord = { month: 'this month', week: 'this week', year: 'this year' };
+
+  let toGive = 0;
+  const rows = [], perks = [];
+  scanBen.items.forEach((it, i) => {
+    if (it.kind === 'mult') {
+      rows.push(row(it.line, `Points and the free coffee bar count ${it.mult}x — added automatically`, tag('Applied', true)));
+    } else if (it.kind === 'discount') {
+      const on = scanBen.discountOn && scanBen.discount === it.pct;
+      rows.push(row(it.line, on ? `${it.pct}% taken off automatically — same prices the customer sees in the app menu` : 'Removed for this order',
+        on ? btn('Remove', 'toggleScanDiscount()') : btn('Apply', 'toggleScanDiscount()', true)));
+    } else if (it.kind === 'gift' || it.kind === 'birthday') {
+      const s = benefitLeft(it, claims, c.date_of_birth);
+      let sub, right;
+      if (it.kind === 'birthday') {
+        if (!s.w) { sub = 'No date of birth saved for this customer'; right = tag('No birthday'); }
+        else if (!s.w.open) {
+          sub = s.w.date ? 'Birthday ' + s.w.date.toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long' }) + ' — can be given 7 days before or after' : '';
+          right = tag('Not now');
+        } else if (s.left) { sub = 'Birthday week — not given yet'; right = btn('Give', `giveTierBenefit(${i})`, true); toGive++; }
+        else { sub = 'Already given for this birthday'; right = tag('Given', true); }
+      } else {
+        const per = perWord[it.period];
+        if (s.left) {
+          sub = per ? `${s.left} of ${it.qty} left ${per}` : (it.qty > 1 ? `${s.left} of ${it.qty} left` : 'Not given yet');
+          right = btn('Give', `giveTierBenefit(${i})`, true); toGive++;
+        } else {
+          sub = per ? `All given ${per}` : 'Already given';
+          right = tag('Given', true);
+        }
+      }
+      rows.push(row(it.line, sub, right));
+    } else perks.push(it.line);
+  });
+
+  box.innerHTML = `<div style="background:var(--beige);border-radius:12px;padding:10px 12px;margin-bottom:16px;border-left:4px solid ${color};${toGive ? 'box-shadow:inset 0 0 0 1.5px var(--gold)' : ''}">
+      <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;text-align:left;margin-bottom:2px">
+        ${escapeHtml(scanBen.tier)} benefits${toGive ? ` · ${toGive} to give` : ''}</div>
+      ${rows.join('')}
+      ${perks.length ? `<div style="padding:8px 0 2px;border-top:1px solid rgba(0,0,0,0.06);text-align:left">
+          <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px">Also for this member</div>
+          ${perks.map(p => `<div style="font-size:12px;color:var(--brown);line-height:1.5">· ${escapeHtml(p)}</div>`).join('')}</div>` : ''}
+    </div>`;
+}
+
+function toggleScanDiscount() {
+  scanBen.discountOn = !scanBen.discountOn;
+  const c = adminData.customers.find(x => x.id === scanBen.customerId);
+  if (c) loadScanBenefits(c);
+  if (scanMode === 'items') renderScanMenuGrid();
+  updateScanPointsTotal();
+}
+
+// What the customer pays (after the tier % off, if applied) and the points it gives.
+function scanCharge(total) {
+  const off = p => Math.round(p * (100 - scanBen.discount) / 100);
+  let paid = total;
+  if (scanBen.discountOn && scanBen.discount) {
+    // Picked items: each one rounded like the app menu shows it, so the sum matches.
+    paid = scanMode === 'items'
+      ? [...scanSelection.selectedIds].reduce((s, id) => {
+          const item = adminData.menuItems.find(i => i.id === id);
+          return s + off(item?.price || 0);
+        }, 0)
+      : off(total);
+  }
+  const mult = scanBen.mult > 1 ? scanBen.mult : 1;
+  return { paid, mult, bonus: paid * (mult - 1), pts: paid * mult };
+}
+
+let givingBenefit = false;
+async function giveTierBenefit(idx) {
+  if (givingBenefit) return;
+  const it = scanBen.items[idx];
+  const c = adminData.customers.find(x => x.id === scanBen.customerId);
+  if (!it || !c) return;
+  if (!confirm(`Give "${it.line}" to ${customerName(c.id)}?\n\nOnly confirm once it is actually handed over.`)) return;
+  givingBenefit = true;
+  try {
+    // Count again from the server: another staff phone may have just given it.
+    const { data: claims, error: readErr } = await db.from('benefit_claims').select('benefit, period').eq('customer_id', c.id).limit(1000);
+    if (readErr) { toast('Error: ' + readErr.message); return; }
+    const s = benefitLeft(it, claims || [], c.date_of_birth);
+    if (!s.left || !s.period) { toast('This was already given'); renderScanBenefits(c, claims || []); return; }
+    const { error } = await db.from('benefit_claims').insert({ customer_id: c.id, tier: scanBen.tier, benefit: it.line, period: s.period });
+    if (error) { toast('Error: ' + error.message); return; }
+    toast('Given: ' + it.line);
+    loadScanBenefits(c);
+    loadDayHistory();
+  } finally { givingBenefit = false; }
+}
+
 // ── Scanner: this customer's challenges ──
 async function loadScanChallenges(c) {
   const box = document.getElementById('scan-challenges');
@@ -17949,11 +18179,13 @@ async function loadDayHistory() {
   dayHistoryLoading = true;
   if (!list.children.length) list.innerHTML = '<div style="text-align:center;padding:16px;color:var(--muted);font-size:13px">Loading…</div>';
   try {
-    const [hRes, cRes] = await Promise.all([
+    const [hRes, cRes, bRes] = await Promise.all([
       db.from('points_history').select('id, customer_id, type, description, pts, created_at')
         .gte('created_at', from.toISOString()).lt('created_at', to.toISOString())
         .order('created_at', { ascending: false }).limit(1000),
       db.from('challenge_claims').select('challenge_id, customer_id, given_at')
+        .gte('given_at', from.toISOString()).lt('given_at', to.toISOString()).limit(500),
+      db.from('benefit_claims').select('customer_id, tier, benefit, given_at')
         .gte('given_at', from.toISOString()).lt('given_at', to.toISOString()).limit(500),
     ]);
     if (hRes.error) throw hRes.error;
@@ -17967,6 +18199,10 @@ async function loadDayHistory() {
       const ch = (adminData.challenges || []).find(x => x.id === k.challenge_id);
       rows.push({ at: new Date(k.given_at), customer: k.customer_id, kind: 'challenge',
         text: ch ? `${ch.reward} (${ch.title})` : 'Challenge reward', pts: 0 });
+    });
+    ((bRes && bRes.data) || []).forEach(k => {
+      rows.push({ at: new Date(k.given_at), customer: k.customer_id, kind: 'gift',
+        text: `${k.benefit} (${k.tier})`, pts: 0 });
     });
     rows.sort((a, b) => b.at - a.at);
 
@@ -17988,6 +18224,7 @@ async function loadDayHistory() {
     const tag = {
       sale: ['Purchase', '#E8F5EC', '#22703F'], free: ['Free coffee', '#FFF6DC', '#8A5A00'],
       bonus: ['Bonus', '#EEF0FF', '#3B4BA8'], challenge: ['Challenge', '#F3E8FF', '#6B2FA3'],
+      gift: ['Tier gift', '#FDEFE3', '#8C4A14'],
     };
     list.innerHTML = rows.map(r => {
       const [label, bg, fg] = tag[r.kind];
@@ -18434,6 +18671,7 @@ function showScanResultFor(c) {
   scanSelection = { customerId: c.id, selectedIds: new Set() };
   scanMode = 'amount';
   scanAmount = '';
+  resetScanBenefits(c);
 
   const initials = (c.name || '?').trim().charAt(0).toUpperCase();
   const keys = ['1','2','3','4','5','6','7','8','9','00','0','back'];
@@ -18448,6 +18686,9 @@ function showScanResultFor(c) {
           <div style="font-size:11px;color:var(--muted)">${(c.points||0).toLocaleString()} DA spent · ${c.tier||'Bronze'}</div>
         </div>
       </div>
+
+      <!-- Tier benefits: double points, % off, gifts to give (filled by loadScanBenefits) -->
+      <div id="scan-benefits"></div>
 
       <!-- Free coffees waiting (filled in by renderScanFreeCoffee) -->
       <div id="scan-free-coffee">${scanFreeCoffeeHtml(c)}</div>
@@ -18477,10 +18718,12 @@ function showScanResultFor(c) {
         <span style="font-size:12px;color:var(--muted);font-weight:600">Points to add</span>
         <span style="font-size:22px;font-weight:800;color:var(--gold)" id="scan-points-total">0 DA</span>
       </div>
+      <div id="scan-pay-note" style="display:none;font-size:12px;color:var(--muted);margin:-4px 2px 12px;text-align:left;line-height:1.5"></div>
       <button class="btn btn-gold" style="width:100%;padding:15px" id="scan-confirm-btn" onclick="confirmScanPoints()" disabled>Confirm</button>
     </div>`;
 
   updateScanPointsTotal();
+  loadScanBenefits(c);
   loadScanChallenges(c);
   scanFeedback(true);       // buzz + beep + green pulse the instant a customer is matched
   scrollToScanResult();     // bring the result into view (esp. on phones)
@@ -18526,7 +18769,9 @@ function renderScanMenuGrid() {
       ${selected ? `<div style="position:absolute;top:6px;right:6px;width:18px;height:18px;border-radius:50%;background:var(--gold);color:white;font-size:12px;display:flex;align-items:center;justify-content:center;font-weight:700">✓</div>` : ''}
       ${item.image_url ? `<img src="${item.image_url}" class="co-menu-item-photo" alt="${item.name}">` : `<div class="co-menu-item-emoji">${item.emoji || '☕'}</div>`}
       <div class="co-menu-item-name">${item.name}</div>
-      <div class="co-menu-item-price">${item.price || 0} DA</div>
+      <div class="co-menu-item-price">${scanBen.discountOn && scanBen.discount && item.price
+        ? `<s style="opacity:0.55;font-weight:500">${item.price} DA</s> ${Math.round(item.price * (100 - scanBen.discount) / 100)} DA`
+        : `${item.price || 0} DA`}</div>
     </div>`;
   }).join('');
 }
@@ -18551,7 +18796,18 @@ function scanTotal() {
 
 function updateScanPointsTotal() {
   const total = scanTotal();
-  set('scan-points-total', total.toLocaleString() + ' DA');
+  const ch = scanCharge(total);
+  set('scan-points-total', ch.pts.toLocaleString() + ' DA');
+  const note = document.getElementById('scan-pay-note');
+  if (note) {
+    const parts = [];
+    if (scanBen.discountOn && scanBen.discount && total > 0)
+      parts.push(`Customer pays <b style="color:var(--brown)">${ch.paid.toLocaleString()} DA</b> instead of ${total.toLocaleString()} DA (${scanBen.discount}% off, ${escapeHtml(scanBen.tier)})`);
+    if (ch.mult > 1 && total > 0)
+      parts.push(`${ch.paid.toLocaleString()} DA paid × ${ch.mult} — ${ch.mult === 2 ? 'double' : ch.mult + 'x'} points for ${escapeHtml(scanBen.tier)}`);
+    note.innerHTML = parts.join('<br>');
+    note.style.display = parts.length ? '' : 'none';
+  }
   const btn = document.getElementById('scan-confirm-btn');
   if (btn) btn.disabled = total <= 0;
 }
@@ -18576,13 +18832,24 @@ async function confirmScanPoints() {
     itemsSummary = 'Counter purchase';
   }
 
+  // Tier benefits: "% off" (if staff applied it) lowers what they pay; points
+  // count what they paid. "Double points" adds the same again as a separate
+  // bonus line, so "DA spent", visits and challenges still count the real sale.
+  const charge = (scanBen.customerId === customerId) ? scanCharge(pts) : { paid: pts, mult: 1, bonus: 0, pts };
+  const fullPrice = pts;
+  pts = charge.paid;
+  if (charge.paid !== fullPrice) itemsSummary += ` (${scanBen.discount}% ${scanBen.tier} discount)`;
+  const bonus = charge.bonus;
+  const bonusLabel = `${charge.mult === 2 ? 'Double' : charge.mult === 3 ? 'Triple' : charge.mult + 'x'} points bonus (${scanBen.tier})`;
+
   const btn = document.getElementById('scan-confirm-btn');
   if (btn) { btn.disabled = true; btn.textContent = 'Processing…'; }
 
   try {
-    const newPts  = (c.points||0) + pts;
+    const newPts  = (c.points||0) + pts + bonus;
     const newTier = calculateTier(newPts);
-    const newDrinkProgress = (c.drink_progress||0) + pts;
+    // Double points fill the free coffee bar twice as fast too
+    const newDrinkProgress = (c.drink_progress||0) + pts + bonus;
     // How many NEW free coffees this purchase completed (goal crossed)
     const earnedFree = Math.floor(newDrinkProgress / freeCoffeeGoal()) - freeCoffeesOf(c);
 
@@ -18593,6 +18860,14 @@ async function confirmScanPoints() {
       customer_id: customerId, type:'earn', description: itemsSummary, pts
     }).select().single();
     if (historyErr) throw historyErr;
+    let bonusRow = null;
+    if (bonus > 0) {
+      const { data: bRow, error: bErr } = await db.from('points_history').insert({
+        customer_id: customerId, type: 'earn', description: bonusLabel, pts: bonus
+      }).select().single();
+      if (bErr) console.warn('[HEYCAT] points bonus line:', bErr);
+      bonusRow = bRow || null;
+    }
 
     // Update local state instantly
     c.points = newPts; c.tier = newTier; c.drink_progress = newDrinkProgress;
@@ -18601,7 +18876,8 @@ async function confirmScanPoints() {
 
     // ── Notify the customer on their phone (in-app bell + push) ──
     const notifTitle = '⭐ Points Added!';
-    const notifBody  = `+${pts.toLocaleString()} DA added for ${itemsSummary}`;
+    const notifBody  = `+${pts.toLocaleString()} DA added for ${itemsSummary}` +
+      (bonus > 0 ? `, plus ${bonus.toLocaleString()} bonus (${bonusLabel.replace(/ bonus \(.*$/, '')}, ${scanBen.tier} member)` : '');
     try {
       await db.from('notifications').insert({
         customer_id: customerId, icon: '⭐', title: notifTitle, body: notifBody,
@@ -18620,15 +18896,16 @@ async function confirmScanPoints() {
       // Don't let a failed notification undo an already-successful points award
       console.warn('[HEYCAT] Could not notify customer:', e);
     }
-    notifyTierUp(customerId, newPts - pts, newPts);
+    notifyTierUp(customerId, newPts - pts - bonus, newPts);
 
     scanFeedback(true);   // celebratory buzz + beep on a completed transaction
     const scanResult = document.getElementById('scan-result');
-    if (scanResult) scanResult.innerHTML = `<div style="padding:20px;text-align:center;color:var(--muted);animation:scanResultIn 0.35s ease"><div style="font-size:36px;margin-bottom:8px">🎉</div><div style="font-size:15px;color:var(--brown);font-weight:700;margin-bottom:4px">+${pts.toLocaleString()} DA added for ${escapeHtml(c.name)}!</div><span style="font-size:12px">${escapeHtml(itemsSummary)}</span>${earnedFree > 0 ? `<div style="margin-top:12px;background:#FFF6DC;border:1.5px solid var(--gold);border-radius:10px;padding:10px;font-size:14px;font-weight:700;color:var(--brown)">☕ ${escapeHtml(c.name)} just earned ${earnedFree > 1 ? earnedFree + ' free coffees' : 'a free coffee'}!</div>` : ''}<div id="scan-free-coffee" style="margin-top:12px">${scanFreeCoffeeHtml(c)}</div><div id="scan-challenges"></div><button class="btn btn-gold" style="width:100%;margin-top:16px" onclick="scanNextCustomer()">📷 Scan Next Customer</button></div>`;
+    if (scanResult) scanResult.innerHTML = `<div style="padding:20px;text-align:center;color:var(--muted);animation:scanResultIn 0.35s ease"><div style="font-size:36px;margin-bottom:8px">🎉</div><div style="font-size:15px;color:var(--brown);font-weight:700;margin-bottom:4px">+${pts.toLocaleString()} DA added for ${escapeHtml(c.name)}!</div><span style="font-size:12px">${escapeHtml(itemsSummary)}</span>${bonus > 0 ? `<div style="font-size:13px;font-weight:700;color:var(--brown);margin-top:6px">+${bonus.toLocaleString()} bonus points · ${escapeHtml(bonusLabel.replace(/ bonus \(.*$/, ''))}</div>` : ''}${earnedFree > 0 ? `<div style="margin-top:12px;background:#FFF6DC;border:1.5px solid var(--gold);border-radius:10px;padding:10px;font-size:14px;font-weight:700;color:var(--brown)">☕ ${escapeHtml(c.name)} just earned ${earnedFree > 1 ? earnedFree + ' free coffees' : 'a free coffee'}!</div>` : ''}<div id="scan-free-coffee" style="margin-top:12px">${scanFreeCoffeeHtml(c)}</div><div id="scan-challenges"></div><button class="btn btn-gold" style="width:100%;margin-top:16px" onclick="scanNextCustomer()">📷 Scan Next Customer</button></div>`;
     loadScanChallenges(c);   // this purchase may have just completed a challenge
-    toast(`✅ Added ${pts.toLocaleString()} DA to ${c.name}`);
+    toast(`✅ Added ${pts.toLocaleString()} DA to ${c.name}` + (bonus > 0 ? ` (+${bonus.toLocaleString()} bonus)` : ''));
     // Remembered so a miskeyed amount can be fixed without editing the customer
-    recordLastAward(historyRow && historyRow.id, customerId, c.name, pts, itemsSummary);
+    recordLastAward(historyRow && historyRow.id, customerId, c.name, pts, itemsSummary,
+      bonus > 0 ? { mult: charge.mult, bonusId: bonusRow && bonusRow.id } : null);
 
   } catch (err) {
     toast('❌ Error: ' + err.message);
@@ -18860,8 +19137,10 @@ function loadLastAward() {
   } catch (e) { return null; }
 }
 
-function recordLastAward(historyId, customerId, customerName, pts, description) {
-  lastAward = { historyId, customerId, customerName, pts, description, at: Date.now() };
+// extra: { mult, bonusId } when tier "double points" added a bonus line
+function recordLastAward(historyId, customerId, customerName, pts, description, extra) {
+  lastAward = { historyId, customerId, customerName, pts, description, at: Date.now(),
+    mult: (extra && extra.mult) || 1, bonusId: (extra && extra.bonusId) || null };
   try { localStorage.setItem(LAST_AWARD_KEY, JSON.stringify(lastAward)); } catch (e) {}
   renderLastAwardCard();
   loadDayHistory();
@@ -18935,8 +19214,10 @@ async function applyAwardCorrection(newPts) {
     .select('points, drink_progress').eq('id', a.customerId).single();
   if (readErr) { toast('❌ Error: ' + readErr.message); return; }
 
-  const points = Math.max(0, (cur.points || 0) + delta);
-  const drink  = Math.max(0, (cur.drink_progress || 0) + delta);
+  // A tier "double points" bonus moves with the amount it was given for.
+  const mult   = a.mult > 1 ? a.mult : 1;
+  const points = Math.max(0, (cur.points || 0) + delta * mult);
+  const drink  = Math.max(0, (cur.drink_progress || 0) + delta * mult);
   const tier   = calculateTier(points);
 
   const { error } = await db.from('profiles')
@@ -18952,6 +19233,10 @@ async function applyAwardCorrection(newPts) {
         .update({ pts: newPts, description: a.description + ' (corrected)' })
         .eq('id', a.historyId);
     }
+  }
+  if (a.bonusId) {
+    if (newPts === 0) await db.from('points_history').delete().eq('id', a.bonusId);
+    else await db.from('points_history').update({ pts: newPts * (mult - 1) }).eq('id', a.bonusId);
   }
 
   const c = adminData.customers.find(x => x.id === a.customerId);
